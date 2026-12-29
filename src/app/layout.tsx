@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Navbar } from "@/components/Navbar";
+import { AppShell } from "@/components/AppShell";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 
@@ -37,12 +37,7 @@ export default function RootLayout({
       <body className="min-h-dvh bg-slate-50 font-sans text-slate-900 antialiased">
         <ToastProvider>
           <ConnectionBanner />
-          <div className="min-h-dvh md:pl-64">
-            <Navbar />
-            <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-24 md:px-8 md:py-8">
-              {children}
-            </main>
-          </div>
+          <AppShell>{children}</AppShell>
         </ToastProvider>
       </body>
     </html>

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Camera,
   Hash,
   PackagePlus,
   ScanBarcode,
@@ -11,9 +10,12 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { inventoryApi } from "@/services/inventory-api";
+import {
+  getCatalogCache,
+  searchProductsInCatalog,
+} from "@/lib/offline-store";
 import type { ProductDTO, ScannerMode } from "@/types/inventory";
 
 interface OmniboxSearchProps {
@@ -25,14 +27,12 @@ interface OmniboxSearchProps {
   countedByProductId: Map<string, number>;
   onSelectProduct: (product: ProductDTO) => void;
   onSubmitCode: (code: string) => Promise<void>;
-  onOpenScanner: () => void;
   onQuickCreate: (code: string) => void;
 }
 
 /**
- * Omnibox: campo único no topo para buscar por EAN, Código Interno (INT-XXXX) ou Nome,
- * acompanhado do botão de Câmera, alternador Contínuo (+1)/Quantidade e
- * Modo Leitor Externo (USB/Bluetooth) com foco travado automático.
+ * Omnibox protagonista da contagem: busca por EAN, código interno (INT-XXXX) ou nome,
+ * com controles compactos de modo de entrada e leitor USB/Bluetooth.
  */
 export function OmniboxSearch({
   scannerMode,
@@ -43,7 +43,6 @@ export function OmniboxSearch({
   countedByProductId,
   onSelectProduct,
   onSubmitCode,
-  onOpenScanner,
   onQuickCreate,
 }: OmniboxSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,7 +50,6 @@ export function OmniboxSearch({
   const [suggestions, setSuggestions] = useState<ProductDTO[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Mantém o foco automático no campo quando o Modo Leitor Externo está ativo
   useEffect(() => {
     if (!externalScannerMode || focusLockPaused) return;
     inputRef.current?.focus();
@@ -68,12 +66,28 @@ export function OmniboxSearch({
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
+        const offlineNow =
+          typeof navigator !== "undefined" && !navigator.onLine;
+        if (offlineNow) {
+          const cached = await getCatalogCache();
+          if (!cancelled) {
+            setSuggestions(searchProductsInCatalog(cached, trimmed).slice(0, 7));
+          }
+          return;
+        }
         const res = await inventoryApi.listProducts({ q: trimmed });
         if (!cancelled) {
           setSuggestions(res.slice(0, 7));
         }
       } catch {
-        if (!cancelled) setSuggestions([]);
+        try {
+          const cached = await getCatalogCache();
+          if (!cancelled) {
+            setSuggestions(searchProductsInCatalog(cached, trimmed).slice(0, 7));
+          }
+        } catch {
+          if (!cancelled) setSuggestions([]);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -108,17 +122,11 @@ export function OmniboxSearch({
   }
 
   return (
-    <section
-      className={`space-y-2.5 rounded-2xl border bg-white p-3.5 shadow-xs sm:p-4 transition-colors ${
-        externalScannerMode
-          ? "border-blue-300 ring-2 ring-blue-500/15"
-          : "border-slate-200/90"
-      }`}
-    >
+    <section className="space-y-2">
       <form onSubmit={handleSubmit} className="flex gap-2">
         <div className="relative flex-1">
           <ScanBarcode
-            className={`pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 ${
+            className={`pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 ${
               externalScannerMode ? "text-blue-600" : "text-slate-400"
             }`}
           />
@@ -131,10 +139,14 @@ export function OmniboxSearch({
             placeholder={
               externalScannerMode
                 ? "Leitor USB/Bluetooth ativo — bipe agora..."
-                : "Bipe EAN, INT-0001 ou busque pelo nome..."
+                : "Bipe EAN, código interno ou busque pelo nome..."
             }
             autoFocus
-            className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-11 pr-9 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className={`h-11 w-full rounded-xl border bg-white pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-base ${
+              externalScannerMode
+                ? "border-blue-400 ring-2 ring-blue-500/15"
+                : "border-slate-200 hover:border-slate-300"
+            }`}
           />
           {query && (
             <button
@@ -145,7 +157,7 @@ export function OmniboxSearch({
                 inputRef.current?.focus();
               }}
               aria-label="Limpar busca"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -153,43 +165,41 @@ export function OmniboxSearch({
         </div>
 
         <Button
-          type="button"
-          size="lg"
-          onClick={onOpenScanner}
-          className="h-12 shrink-0 px-4"
-          aria-label="Abrir scanner de câmera"
-          title="Abrir câmera para ler código de barras"
+          type="submit"
+          size="md"
+          className="h-11 shrink-0 px-3.5"
+          aria-label="Buscar código ou produto"
         >
-          <Camera className="h-5 w-5" />
-          <span className="hidden sm:inline">Scanner</span>
+          <Search className="h-4 w-4" />
+          <span className="hidden sm:inline">Buscar</span>
         </Button>
       </form>
 
-      {/* Alternadores: Modo Contínuo/Quantidade + Modo Leitor Externo */}
+      {/* Linha de controles compacta (sem caixa extra) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+        <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5">
           <button
             type="button"
             onClick={() => onScannerModeChange("continuous")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
               scannerMode === "continuous"
-                ? "bg-emerald-600 text-white shadow-2xs"
+                ? "bg-white text-emerald-700 shadow-2xs font-semibold"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Zap className="h-3.5 w-3.5" />
+            <Zap className="h-3 w-3" />
             Contínuo (+1)
           </button>
           <button
             type="button"
             onClick={() => onScannerModeChange("quantity")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
               scannerMode === "quantity"
-                ? "bg-blue-600 text-white shadow-2xs"
+                ? "bg-white text-blue-700 shadow-2xs font-semibold"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Hash className="h-3.5 w-3.5" />
+            <Hash className="h-3 w-3" />
             Quantidade
           </button>
         </div>
@@ -203,29 +213,25 @@ export function OmniboxSearch({
               setTimeout(() => inputRef.current?.focus(), 20);
             }
           }}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
             externalScannerMode
-              ? "border-blue-300 bg-blue-50 text-blue-700"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+              : "text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"
           }`}
         >
           <Usb className="h-3.5 w-3.5" />
           <span>Leitor Externo</span>
           <span
-            className={`rounded px-1 py-0.5 text-[10px] font-bold uppercase ${
-              externalScannerMode
-                ? "bg-blue-600 text-white"
-                : "bg-slate-200 text-slate-600"
+            className={`h-1.5 w-1.5 rounded-full ${
+              externalScannerMode ? "bg-blue-600" : "bg-slate-300"
             }`}
-          >
-            {externalScannerMode ? "ON" : "OFF"}
-          </span>
+          />
         </button>
       </div>
 
       {/* Sugestões em tempo real */}
       {query.trim().length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
           {loading ? (
             <div className="flex items-center gap-2 px-3.5 py-3 text-xs text-slate-500">
               <Search className="h-3.5 w-3.5 animate-pulse" />
@@ -246,37 +252,33 @@ export function OmniboxSearch({
                   className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">
+                    <p className="truncate text-sm font-medium text-slate-900">
                       {prod.name}
                     </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
                       {prod.category && (
-                        <Badge
-                          color={prod.category.color}
-                          className="py-0 text-[10px]"
-                        >
+                        <span className="inline-flex items-center gap-1 text-slate-500">
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: prod.category.color }}
+                          />
                           {prod.category.name}
-                        </Badge>
-                      )}
-                      {prod.ean && (
-                        <span className="font-mono text-[11px] text-slate-400">
-                          {prod.ean}
                         </span>
                       )}
-                      {prod.internalCode && (
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
-                          {prod.internalCode}
+                      {(prod.ean || prod.internalCode) && (
+                        <span className="font-mono text-[11px]">
+                          · {prod.ean ?? prod.internalCode}
                         </span>
                       )}
                     </div>
                   </div>
 
                   {alreadyQty !== undefined ? (
-                    <span className="shrink-0 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 tabular-nums">
-                      {alreadyQty} cont.
+                    <span className="shrink-0 text-xs font-semibold text-blue-600 tabular-nums">
+                      {alreadyQty} un
                     </span>
                   ) : (
-                    <span className="shrink-0 text-xs font-semibold text-emerald-700">
+                    <span className="shrink-0 text-xs font-medium text-emerald-700">
                       + Contar
                     </span>
                   )}

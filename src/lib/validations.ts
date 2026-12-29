@@ -132,3 +132,12 @@ export const quickCreateAndCountSchema = z.object({
 export const csvImportSchema = z.object({
   csv: z.string().min(1, "O arquivo CSV está vazio"),
 });
+
+export const erpInventoryImportSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Informe o nome do inventário")
+    .max(100, "Nome deve ter no máximo 100 caracteres"),
+  csv: z.string().min(1, "Selecione um arquivo CSV com o saldo do ERP"),
+});

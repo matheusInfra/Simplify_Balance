@@ -1,15 +1,15 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ClipboardList, BarChart3, BookOpen, Boxes } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ClipboardList, BarChart3, BookOpen, Boxes, LogOut } from "lucide-react";
 
 const navItems = [
   {
     href: "/",
     label: "Inventários",
-    fullLabel: "Meus Inventários",
+    fullLabel: "Inventários",
     icon: ClipboardList,
     match: (pathname: string) =>
       pathname === "/" || pathname.startsWith("/inventories"),
@@ -24,7 +24,7 @@ const navItems = [
   {
     href: "/catalog",
     label: "Catálogo",
-    fullLabel: "Catálogo Base",
+    fullLabel: "Catálogo",
     icon: BookOpen,
     match: (pathname: string) => pathname.startsWith("/catalog"),
   },
@@ -32,43 +32,71 @@ const navItems = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [authEnabled, setAuthEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.authEnabled) {
+          setAuthEnabled(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.replace("/login");
+      router.refresh();
+    }
+  };
 
   return (
     <>
-      {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-md md:hidden">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
-            <Boxes className="h-4.5 w-4.5" />
+      {/* Mobile Top Header — compacto e sem ruído */}
+      <header className="sticky top-0 z-30 flex h-13 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-md md:hidden">
+        <Link href="/" className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white">
+            <Boxes className="h-4 w-4" />
           </div>
-          <div className="leading-tight">
-            <span className="block text-sm font-bold tracking-tight text-slate-900">
-              Simplify Balance
-            </span>
-            <span className="block text-[10px] font-medium text-slate-500">
-              Inventário rápido e direto
-            </span>
-          </div>
+          <span className="text-sm font-semibold tracking-tight text-slate-900">
+            Simplify Balance
+          </span>
         </Link>
+
+        {authEnabled && (
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Sair"
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sair
+          </button>
+        )}
       </header>
 
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-64 md:flex-col md:border-r md:border-slate-200/80 md:bg-white">
-        <div className="flex h-16 items-center gap-3 border-b border-slate-100 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-            <Boxes className="h-5 w-5" />
+      {/* Desktop Left Sidebar — limpo, sem blocos decorativos */}
+      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-60 md:flex-col md:border-r md:border-slate-200/80 md:bg-white">
+        <div className="flex h-15 items-center gap-2.5 border-b border-slate-100 px-5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
+            <Boxes className="h-4.5 w-4.5" />
           </div>
-          <div className="min-w-0 leading-tight">
-            <span className="block truncate text-sm font-bold tracking-tight text-slate-900">
-              Simplify Balance
-            </span>
-            <span className="block text-xs text-slate-500">
-              Balanços sem burocracia
-            </span>
-          </div>
+          <span className="truncate text-sm font-semibold tracking-tight text-slate-900">
+            Simplify Balance
+          </span>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3" aria-label="Navegação principal">
+        <nav className="flex-1 space-y-0.5 p-3" aria-label="Navegação principal">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = item.match(pathname);
@@ -77,14 +105,14 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                   active
-                    ? "bg-blue-50 text-blue-700"
+                    ? "bg-blue-50/80 text-blue-700"
                     : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 }`}
               >
                 <Icon
-                  className={`h-5 w-5 shrink-0 ${
+                  className={`h-4 w-4 shrink-0 ${
                     active ? "text-blue-600" : "text-slate-400"
                   }`}
                 />
@@ -94,17 +122,18 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="border-t border-slate-100 p-4">
-          <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3">
-            <p className="text-xs font-semibold text-slate-700">
-              Contagem sem atrito
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-              Use câmera ou leitor USB/Bluetooth, acompanhe o patrimônio no
-              Dashboard e exporte em CSV.
-            </p>
+        {authEnabled && (
+          <div className="border-t border-slate-100 p-3">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+            >
+              <LogOut className="h-4 w-4 shrink-0 text-slate-400" />
+              <span>Sair</span>
+            </button>
           </div>
-        </div>
+        )}
       </aside>
 
       {/* Mobile Bottom Navigation */}
@@ -121,18 +150,18 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-medium transition-colors ${
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-medium transition-colors ${
                   active ? "text-blue-600" : "text-slate-500 active:bg-slate-100"
                 }`}
               >
                 <span
-                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                  className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
                     active ? "bg-blue-50" : "bg-transparent"
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-4.5 w-4.5" />
                 </span>
-                <span className="text-[11px] font-semibold">{item.label}</span>
+                <span className="text-[11px] font-medium">{item.label}</span>
               </Link>
             );
           })}

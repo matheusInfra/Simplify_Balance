@@ -1,95 +1,53 @@
-Atue como um Engenheiro de Software Sênior Full-Stack e Especialista em UI/UX Mobile-First. Vamos evoluir o aplicativo **Simplify Balance** com melhorias de **regras de negócio (detecção de divergências e conferência pré-encerramento), usabilidade em campo (filtros, ordenação e resiliência offline), refatoração preventiva e testes das regras críticas**.
+Atue como um **Principal Product Designer (UI/UX)** e **Engenheiro Front-end Sênior** especializado em aplicativos utilitários, dashboards analíticos e interfaces mobile-first (referências: Linear, Stripe, BoxHero, Sortly).
 
-**Fora de escopo nesta etapa:** não implementar geração/impressão de etiquetas, Docker/conteinerização ou camada de autenticação.
+### Missão
+Fazer uma **auditoria completa e refatoração visual/estrutural de todo o Front-end do Simplify Balance** (`/`, `/inventories/[id]`, `/catalog`, `/dashboard` e modais).
+**Problema atual:** existem informações repetidas na mesma tela, excesso de blocos/divs competindo por atenção e poluição visual que dificultam a leitura rápida de quem está analisando os dados ou contando estoque.
 
----
-
-### 1. Detecção de Divergência ao Duplicar Inventários (Banco + API + UI)
-1. **Schema (`prisma/schema.prisma`):**
-   - Adicionar o campo opcional `previousQty Int?` no modelo `InventoryItem`.
-   - Gerar a migration correspondente e atualizar o `prisma/seed.ts` para incluir ao menos um inventário duplicado com `previousQty` preenchido para testes.
-2. **Regra na Rota `/api/inventories/[id]/duplicate`:**
-   - Ao duplicar um inventário anterior, copiar a lista de produtos com `quantity: 0` e gravar em `previousQty` a quantidade que constava no inventário de origem.
-   - Itens adicionados manualmente depois (que não estavam no balanço anterior) ficam com `previousQty: null`.
-3. **Visualização no `CountedItemCard.tsx`:**
-   - Quando `previousQty` estiver presente, exibir um indicador discreto abaixo ou ao lado da quantidade atual:
-     - Ex: `Anterior: 12` + badge sutil de status:
-       - `quantity === 0`: cinza/âmbar (*Pendente*).
-       - `quantity === previousQty`: verde (*Conferido / Igual*).
-       - `quantity !== previousQty` (e `> 0`): indicador da diferença (`+3` em azul/verde ou `-2` em vermelho/âmbar).
-   - Atualizar também o `/api/inventories/[id]/export` (CSV) para incluir as colunas `Qtd Anterior` e `Divergencia` quando houver itens com `previousQty`.
+**Regra de Ouro:** Não altere regras de negócio, endpoints de API, cálculos ou testes. O foco é 100% em **Arquitetura da Informação, Hierarquia Visual, Limpeza de Layout (divs/containers) e Clareza de Dados**.
 
 ---
 
-### 2. Lista de Conferência Pré-Encerramento (`CloseInventoryReviewModal.tsx`)
-Ao clicar em **"Finalizar Inventário"**, em vez de encerrar direto ou mostrar um alerta genérico, o sistema deve abrir uma **tela/modal de conferência completa** (full-screen no mobile, modal largo no desktop) para o usuário auditar o balanço antes de travá-lo como `CLOSED`:
+### 1. Princípios Obrigatórios de UI/UX a Aplicar
 
-1. **Cenário A — Balanço com Histórico (possui itens com `previousQty`):**
-   - **Bloco de Resumo Comparativo (Antes vs. Depois):**
-     - Unidades Totais: `Anterior → Atual` com badge de variação (`+X` / `-X`).
-     - Valor Total em Custo (R$): `Anterior → Atual` com variação em R$ e %.
-     - Valor Total em Venda (R$): `Anterior → Atual` com variação em R$.
-   - **Alertas de Atenção (não bloqueantes, mas visíveis):**
-     - Destacar quantos itens ficaram **Pendentes (`Qtd = 0`)** e quantos apresentam **Divergência (`Atual ≠ Anterior`)**.
-   - **Lista de Conferência:**
-     - Toggle rápido no topo da lista: **`Divergentes e Pendentes`** (padrão quando houver diferenças) | **`Todos os Itens`**.
-     - Cada linha/card mostra: Nome do item, Categoria, `Antes → Depois`, diferença (`+2` / `-3`) e impacto financeiro em custo.
-2. **Cenário B — Balanço Único (nenhum item possui `previousQty`):**
-   - **Bloco de Resumo Consolidado:**
-     - Total de SKUs contados, Total de Unidades, Patrimônio a Preço de Custo (R$), Potencial de Venda (R$) e Lucro Bruto Estimado.
-     - Mini-resumo agrupado por categoria.
-   - **Alertas Informativos:**
-     - Avisar discretamente caso existam itens com quantidade `0` ou itens sem preço de custo/venda preenchido (`R$ 0,00`), sem impedir o encerramento.
-   - **Lista de Conferência:**
-     - Lista limpa e rolável com todos os itens contados (Nome, Categoria, Qtd, Valor Total Custo).
-3. **Ações no Rodapé Fixo:**
-   - Botão secundário: **`Voltar e Ajustar`** (fecha a conferência para o usuário corrigir qualquer item).
-   - Botão primário de confirmação: **`Confirmar e Encerrar Balanço`** (executa o `POST /api/inventories/[id]/close` e mostra feedback de sucesso).
+1. **Fonte Única por Tela (Zero Redundância):**
+   - Nunca exiba o mesmo dado em dois lugares da mesma viewport (ex: total de unidades no cabeçalho, repetido em um card de resumo e novamente no topo da lista). Cada métrica deve ter **um único lugar claro**.
+   - Se uma informação já está implícita pelo contexto da aba ou seção, remova textos explicativos longos e subtítulos óbvios.
+2. **Eliminação de "Card dentro de Card" (Limpeza de Divs):**
+   - Remova containers aninhados desnecessários (bordas dentro de bordas, sombras empilhadas, fundos cinza sobre cinza).
+   - Use **espaçamento em branco (whitespace)** e linhas divisórias sutis (`border-b`) em vez de encaixotar tudo em cards pesados.
+   - Padronize o grid, `max-width`, paddings e gaps em todas as páginas.
+3. **Hierarquia Tipográfica e Dados Analíticos:**
+   - Aplique `tabular-nums` (números tabulares) em todas as quantidades, valores em R$ e porcentagens para alinhamento perfeito na leitura vertical.
+   - Crie contraste claro entre **Dado Principal** (negrito, maior, cor escura) e **Metadado Secundário** (menor, cor neutra/cinza, ex: EAN, código interno, data).
+   - Use cores **apenas com função semântica** (verde = positivo/conferido, vermelho/âmbar = divergência/alerta, cor primária = ação principal). Remova excesso de badges coloridas competindo entre si.
+4. **Divulgação Progressiva (Progressive Disclosure):**
+   - Mostre primeiro apenas o que o analista precisa para decidir ou agir agora.
+   - Detalhes secundários (quebra por categoria, margens detalhadas, filtros avançados) devem ficar em abas limpas, accordions discretos ou drawers/bottom sheets, sem poluir a tela principal.
 
 ---
 
-### 3. Filtros Rápidos e Ordenação na Tela de Contagem (`/inventories/[id]`)
-Em inventários com muitos itens, o operador precisa revisar o que falta contar e auditar os itens de maior impacto rapidamente:
-- Crie um subcomponente dedicado `src/components/InventoryToolbar.tsx` posicionado logo acima da lista de itens contados.
-- **Pílulas de Filtro Rápido (scroll horizontal limpo no mobile):**
-  - `Todos`
-  - `Pendentes (Qtd = 0)` — exibe contador de quantos itens ainda estão zerados.
-  - `Divergentes` — exibe apenas itens onde `previousQty !== null && quantity !== previousQty` (mostrar esta pílula apenas se o inventário tiver itens com `previousQty`).
-  - Seletor compacto de filtro por **Categoria**.
-- **Seletor de Ordenação:**
-  - `Últimos bipados` (padrão — ordena por `updatedAt` desc).
-  - `Maior valor total` (`quantity * unitCost` desc).
-  - `Por categoria` (agrupado alfabeticamente por categoria e nome).
-  - `A–Z` (ordem alfabética por nome do produto).
+### 2. Escopo da Auditoria (Tela por Tela)
+
+Analise e limpe cada área abaixo:
+1. **Home (`/`) e `InventoryCard.tsx`:**
+   - Reduza o ruído nos cards de inventário. Exiba apenas: Nome, Status, Data e um resumo enxuto (SKUs / Unidades / Valor Custo se relevante). Ações secundárias (Duplicar, Reabrir, Excluir) devem ficar organizadas de forma discreta (ex: menu de ações ou rodapé limpo), sem poluir o card.
+2. **Área de Contagem (`/inventories/[id]`):**
+   - Revise `InventoryHeader`, `CategorySummaryAccordion`, `OmniboxSearch`, `InventoryToolbar` e `CountedItemCard`.
+   - Garanta que o topo da tela não ocupe metade da altura do celular com blocos repetidos. A **Omnibox + Lista de Itens** deve ser a protagonista.
+   - No `CountedItemCard`, organize a leitura em no máximo 2 linhas limpas: esquerda = Nome + metadado discreto; direita = Quantidade em destaque + indicador sutil de divergência (quando houver).
+3. **Modal de Conferência (`CloseInventoryReviewModal.tsx`):**
+   - Quebre o excesso de blocos visuais em uma leitura fluida de cima para baixo: **1. Resumo Comparativo enxuto → 2. Alertas (só se existirem) → 3. Lista limpa de conferência → 4. Rodapé fixo de ação**.
+4. **Dashboard (`/dashboard`):**
+   - Revise `DashboardKpis`, `CategoryDistribution` e `BalanceComparisonList`.
+   - Evite repetir os mesmos totais nos KPIs e na lista de balanços. Transforme o comparativo "Antes vs. Depois" em uma leitura escaneável estilo tabela/lista analítica limpa (sem excesso de caixas internas).
+5. **Catálogo (`/catalog`):**
+   - Revise `ProductsTab` e `CategoriesTab` para manter o mesmo padrão visual minimalista do restante do app, alinhando colunas/cards de preço de custo, venda e código interno.
 
 ---
 
-### 4. Resiliência Offline e Aviso de Conexão
-Estoques e depósitos costumam ter quedas momentâneas de Wi-Fi/4G:
-- Crie um hook `src/hooks/useOnlineStatus.ts` (monitorando `navigator.onLine` e os eventos `online`/`offline` do `window`).
-- Crie um componente `src/components/ui/ConnectionBanner.tsx` inserido no `layout.tsx`:
-  - Quando ficar offline: exibir um banner fixo e discreto no topo em cor âmbar/vermelho: *"Sem conexão com a internet — reconecte para salvar novos bips e alterações."*
-  - Quando a conexão voltar: exibir brevemente um aviso verde (*"Conexão restabelecida"*) que some automaticamente após 3 segundos.
-- Na tela de contagem (`useInventorySession.ts`), impedir o disparo silencioso de bips/alterações enquanto estiver offline, exibindo um Toast claro orientando a aguardar a reconexão (evitando perda de dados sem o usuário perceber).
+### 3. Modo de Execução (Passo a Passo)
 
----
-
-### 5. Refatoração Preventiva de Componentes
-Mantenha o código limpo e modularizado para evitar arquivos monolíticos:
-- Em `src/app/inventories/[id]/page.tsx`, garanta que a barra de filtros/ordenação, o cabeçalho de ações e o modal de conferência fiquem isolados em subcomponentes (`InventoryToolbar.tsx`, `InventoryHeader.tsx`, `CloseInventoryReviewModal.tsx`), reduzindo o tamanho da página principal.
-- Garanta que `src/types/inventory.ts`, `src/lib/validations.ts` e `src/services/inventory-api.ts` estejam 100% tipados para `previousQty` e os novos parâmetros.
-
----
-
-### 6. Testes Automatizados das Regras Críticas (Vitest)
-Configure **Vitest** (`vitest` no `devDependencies` + script `"test": "vitest run"` no `package.json`) e crie uma suíte enxuta e objetiva em `src/__tests__/` cobrindo as regras de negócio que não podem quebrar:
-1. **Lógica de Inventário, Divergência e Conferência:** soma vs. substituição de quantidades, bloqueio de edição/adição quando o inventário está `CLOSED`, preservação de `previousQty` na duplicação e cálculo correto do resumo pré-encerramento (com e sem `previousQty`).
-2. **Cálculos Financeiros e Dashboard:** cálculo de patrimônio a preço de custo, potencial de venda, lucro bruto estimado e variação "Antes vs. Depois" entre balanços.
-3. **Validações e Importação CSV:** parser/validação de linhas válidas e inválidas no CSV, tratamento de moeda (`src/lib/currency.ts`) e geração de código interno (`src/lib/internal-code.ts`).
-
----
-
-### Critério de Conclusão
-Execute as alterações passo a passo (Schema/Migration → APIs → Componentes UI/UX e Conferência → Testes). Ao finalizar, valide e confirme que:
-1. `npm test` passa 100% sem falhas.
-2. `npm run build` compila sem erros de TypeScript ou Next.js.
+1. **Etapa 1 — Diagnóstico:** Liste brevemente, tela por tela, quais informações estão repetidas e quais containers/divs serão simplificados ou removidos.
+2. **Etapa 2 — Refatoração:** Aplique as melhorias de UI/UX mantendo todos os componentes modulares e limpos (sem voltar a criar arquivos monolíticos).
+3. **Etapa 3 — Validação:** Execute `npm test` e `npm run build` ao final e confirme que 100% dos testes e do build passam sem erros.

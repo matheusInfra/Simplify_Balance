@@ -14,7 +14,6 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
-import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { inventoryApi, ApiError } from "@/services/inventory-api";
@@ -146,9 +145,9 @@ export function ProductsTab({
   const margin = calculateMargin(costPrice, salePrice);
 
   return (
-    <div className="space-y-4">
-      {/* Search + Category Pills */}
-      <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
+    <div className="space-y-3.5">
+      {/* Busca e filtro por categoria flat (sem card extra) */}
+      <div className="space-y-2.5">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -156,7 +155,7 @@ export function ProductsTab({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Buscar por nome, EAN ou código interno (INT-0001)..."
-            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
           {search && (
             <button
@@ -170,51 +169,53 @@ export function ProductsTab({
           )}
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-          <button
-            type="button"
-            onClick={() => onCategoryFilterChange("")}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-              categoryFilter === ""
-                ? "bg-slate-900 text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            Todas
-          </button>
-          {categories.map((cat) => (
+        {categories.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
-              key={cat.id}
               type="button"
-              onClick={() => onCategoryFilterChange(cat.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                categoryFilter === cat.id
-                  ? "bg-blue-600 text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              onClick={() => onCategoryFilterChange("")}
+              className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                categoryFilter === ""
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:bg-slate-200/70"
               }`}
             >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{
-                  backgroundColor:
-                    categoryFilter === cat.id ? "#ffffff" : cat.color,
-                }}
-              />
-              {cat.name}
+              Todas
             </button>
-          ))}
-        </div>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => onCategoryFilterChange(cat.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  categoryFilter === cat.id
+                    ? "bg-blue-600 text-white"
+                    : "text-slate-600 hover:bg-slate-200/70"
+                }`}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{
+                    backgroundColor:
+                      categoryFilter === cat.id ? "#ffffff" : cat.color,
+                  }}
+                />
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* List */}
+      {/* Lista unificada (divide-y) com alinhamento tabular de Custo e Venda */}
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-14 text-slate-500">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+        <div className="flex items-center justify-center rounded-xl border border-slate-200/80 bg-white py-14 text-slate-500">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           <span className="text-sm">Carregando catálogo...</span>
         </div>
       ) : products.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <Package className="mx-auto h-10 w-10 text-slate-300" />
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+          <Package className="mx-auto h-9 w-9 text-slate-300" />
           <p className="mt-3 text-sm font-semibold text-slate-900">
             Nenhum produto encontrado
           </p>
@@ -224,82 +225,91 @@ export function ProductsTab({
           </Button>
         </div>
       ) : (
-        <div className="space-y-2">
-          {products.map((prod) => (
-            <article
-              key={prod.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-2xs"
-            >
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <p className="truncate text-sm font-semibold text-slate-900 sm:text-base">
-                  {prod.name}
-                </p>
+        <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white divide-y divide-slate-100">
+          {/* Cabeçalho discreto de colunas no desktop */}
+          <div className="hidden items-center justify-between gap-4 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:flex">
+            <span>Produto</span>
+            <div className="flex items-center gap-6 pr-20">
+              <span className="w-20 text-right">Custo</span>
+              <span className="w-20 text-right">Venda</span>
+            </div>
+          </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {prod.category ? (
-                    <Badge
-                      color={prod.category.color}
-                      className="py-0 text-[11px]"
-                    >
-                      {prod.category.name}
-                    </Badge>
-                  ) : (
-                    <Badge variant="neutral" className="py-0 text-[11px]">
-                      Sem categoria
-                    </Badge>
-                  )}
-
-                  {prod.ean && (
-                    <span className="font-mono text-[11px] text-slate-400">
-                      EAN {prod.ean}
-                    </span>
-                  )}
-
-                  {prod.internalCode && (
-                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
-                      {prod.internalCode}
-                    </span>
-                  )}
+          {products.map((prod) => {
+            const code = prod.ean ?? prod.internalCode;
+            return (
+              <div
+                key={prod.id}
+                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/70 transition-colors"
+              >
+                {/* Esquerda: 2 linhas limpas */}
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="truncate text-sm font-medium text-slate-900">
+                    {prod.name}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-400">
+                    {prod.category && (
+                      <span className="inline-flex items-center gap-1 text-slate-500">
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: prod.category.color }}
+                        />
+                        {prod.category.name}
+                      </span>
+                    )}
+                    {code && (
+                      <>
+                        {prod.category && (
+                          <span className="text-slate-300">·</span>
+                        )}
+                        <span className="font-mono text-[11px]">{code}</span>
+                      </>
+                    )}
+                    {(prod.costPrice > 0 || prod.salePrice > 0) && (
+                      <span className="sm:hidden tabular-nums text-slate-500">
+                        {(prod.category || code) && "· "}
+                        {formatBRL(prod.costPrice)} /{" "}
+                        <strong className="font-medium text-slate-700">
+                          {formatBRL(prod.salePrice)}
+                        </strong>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                {(prod.costPrice > 0 || prod.salePrice > 0) && (
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 tabular-nums">
-                    <span>
-                      Custo:{" "}
-                      <strong className="text-slate-700">
-                        {formatBRL(prod.costPrice)}
-                      </strong>
+                {/* Direita: Colunas de preço alinhadas (desktop) + ações */}
+                <div className="flex items-center gap-4 shrink-0">
+                  <div className="hidden items-center gap-6 text-xs tabular-nums sm:flex">
+                    <span className="w-20 text-right text-slate-600">
+                      {prod.costPrice > 0 ? formatBRL(prod.costPrice) : "—"}
                     </span>
-                    <span>
-                      Venda:{" "}
-                      <strong className="text-emerald-700">
-                        {formatBRL(prod.salePrice)}
-                      </strong>
+                    <span className="w-20 text-right font-semibold text-slate-900">
+                      {prod.salePrice > 0 ? formatBRL(prod.salePrice) : "—"}
                     </span>
                   </div>
-                )}
-              </div>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openEdit(prod)}
-                  aria-label={`Editar ${prod.name}`}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-blue-600 cursor-pointer"
-                >
-                  <Edit3 className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleting(prod)}
-                  aria-label={`Excluir ${prod.name}`}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(prod)}
+                      aria-label={`Editar ${prod.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleting(prod)}
+                      aria-label={`Excluir ${prod.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
               </div>
-            </article>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -409,7 +419,7 @@ export function ProductsTab({
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
         title="Excluir produto?"
-        description="O produto será removido do Catálogo Base e de sessões vinculadas."
+        description="Produtos presentes em balanços finalizados são protegidos contra exclusão."
         maxWidthClass="sm:max-w-sm"
       >
         <div className="space-y-4">

@@ -113,49 +113,47 @@ export function CategoriesTab({
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.length === 0 ? (
-          <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-            <Tags className="mx-auto h-10 w-10 text-slate-300" />
-            <p className="mt-3 text-sm font-semibold text-slate-900">
-              Nenhuma categoria cadastrada
-            </p>
-            <Button size="sm" className="mt-4" onClick={openCreate}>
-              <FolderPlus className="h-4 w-4" />
-              Criar categoria
-            </Button>
-          </div>
-        ) : (
-          categories.map((cat) => {
+      {categories.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+          <Tags className="mx-auto h-9 w-9 text-slate-300" />
+          <p className="mt-3 text-sm font-semibold text-slate-900">
+            Nenhuma categoria cadastrada
+          </p>
+          <Button size="sm" className="mt-4" onClick={openCreate}>
+            <FolderPlus className="h-4 w-4" />
+            Criar categoria
+          </Button>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white divide-y divide-slate-100">
+          {categories.map((cat) => {
             const count = cat._count?.products ?? 0;
             return (
-              <article
+              <div
                 key={cat.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs"
+                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/70 transition-colors"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className="h-4 w-4 shrink-0 rounded-full ring-4 ring-slate-100"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: cat.color }}
                   />
-                  <div className="min-w-0">
-                    <h2 className="truncate text-sm font-bold text-slate-900">
-                      {cat.name}
-                    </h2>
-                    <p className="text-xs text-slate-500 tabular-nums">
-                      {count} {count === 1 ? "produto" : "produtos"}
-                    </p>
-                  </div>
+                  <span className="truncate text-sm font-medium text-slate-900">
+                    {cat.name}
+                  </span>
+                  <span className="shrink-0 text-xs text-slate-400 tabular-nums">
+                    · {count} {count === 1 ? "produto" : "produtos"}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => openEdit(cat)}
                     aria-label={`Editar ${cat.name}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-blue-600 cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer"
                   >
-                    <Edit3 className="h-4 w-4" />
+                    <Edit3 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
@@ -163,14 +161,14 @@ export function CategoriesTab({
                     aria-label={`Excluir ${cat.name}`}
                     className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              </article>
+              </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
       {/* Modal Criar / Editar Categoria */}
       <Modal

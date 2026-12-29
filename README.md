@@ -6,8 +6,7 @@ Aplicativo web **mobile-first / PWA** orientado a **Sessões de Inventário**, r
 
 - **Meus Inventários (`/`)**: sessões separadas em **Em Andamento** e **Finalizados**, com KPIs de SKUs, unidades, custo acumulado e ação rápida **Duplicar** (gera nova contagem zerada com os mesmos produtos).
 - **Área de Contagem (`/inventories/[id]`)**:
-  - **Omnibox única** (EAN, código interno `INT-XXXX` ou Nome) + **Modo Leitor Externo (USB/Bluetooth)** com trava de foco automático.
-  - **Scanner Inteligente** por câmera (`html5-qrcode`) com **Modo Contínuo (`+1` + Toast "Desfazer" por 5s)** ou **Modo Quantidade**, bip Web Audio API, vibração e flash visual verde.
+  - **Omnibox única** (EAN, código interno `INT-XXXX` ou Nome) + **Modo Leitor Externo (USB/Bluetooth)** com trava de foco automático, **Modo Contínuo (`+1` + Toast "Desfazer" por 5s)** ou **Modo Quantidade**, bip Web Audio API, vibração e flash visual verde.
   - **Painel recolhível de Resumo por Categoria** e valor total acumulado em tempo real.
   - **Cadastro Rápido na Hora**: produto não encontrado abre mini-formulário com Nome, Categoria, Custo/Venda opcionais (com margem estimada em tempo real) e Quantidade.
   - **Snapshot de Preços**: `unitCost` e `unitSale` são gravados no momento da contagem para preservar o valor histórico de balanços finalizados.

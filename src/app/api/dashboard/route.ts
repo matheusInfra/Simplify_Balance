@@ -12,6 +12,10 @@ import type {
   InventorySummaryDTO,
 } from "@/types/inventory";
 
+/**
+ * Dashboard analítico: considera EXCLUSIVAMENTE balanços finalizados (`CLOSED`)
+ * para KPIs, distribuição por categoria e comparativos Antes vs. Depois.
+ */
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -34,27 +38,38 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    const summaries: InventorySummaryDTO[] = allInventories.map((inv) => {
-      const totals = computeInventoryTotals(inv.items);
-      return {
-        id: inv.id,
-        name: inv.name,
-        status: inv.status as InventoryStatus,
-        createdAt: inv.createdAt.toISOString(),
-        closedAt: inv.closedAt ? inv.closedAt.toISOString() : null,
-        totalItems: totals.totalItems,
-        totalUnits: totals.totalUnits,
-        totalCost: totals.totalCost,
-        totalSale: totals.totalSale,
-      };
-    });
+    const openInventories = allInventories.filter((i) => i.status === "OPEN");
+    const closedInventories = allInventories
+      .filter((i) => i.status === "CLOSED")
+      .sort((a, b) => {
+        const aTime = (a.closedAt ?? a.createdAt).getTime();
+        const bTime = (b.closedAt ?? b.createdAt).getTime();
+        return bTime - aTime;
+      });
 
+    const closedSummaries: InventorySummaryDTO[] = closedInventories.map(
+      (inv) => {
+        const totals = computeInventoryTotals(inv.items);
+        return {
+          id: inv.id,
+          name: inv.name,
+          status: inv.status as InventoryStatus,
+          createdAt: inv.createdAt.toISOString(),
+          closedAt: inv.closedAt ? inv.closedAt.toISOString() : null,
+          totalItems: totals.totalItems,
+          totalUnits: totals.totalUnits,
+          totalCost: totals.totalCost,
+          totalSale: totals.totalSale,
+        };
+      }
+    );
+
+    // Seleciona apenas dentre balanços CLOSED (padrão: mais recente fechado)
     const targetInv =
       (requestedId
-        ? allInventories.find((i) => i.id === requestedId)
+        ? closedInventories.find((i) => i.id === requestedId)
         : null) ??
-      allInventories.find((i) => i.status === "CLOSED") ??
-      allInventories[0] ??
+      closedInventories[0] ??
       null;
 
     let selectedInventory: DashboardDataDTO["selectedInventory"] = null;
@@ -74,12 +89,14 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    const closedTimeline = computeBalanceTimeline(
-      allInventories.filter((inv) => inv.status === "CLOSED")
-    );
+    const closedTimeline = computeBalanceTimeline(closedInventories);
 
     const payload: DashboardDataDTO = {
-      inventories: summaries,
+      inventories: closedSummaries,
+      openInventoriesCount: openInventories.length,
+      latestOpenInventory: openInventories[0]
+        ? { id: openInventories[0].id, name: openInventories[0].name }
+        : null,
       selectedInventory,
       closedTimeline,
     };

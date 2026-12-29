@@ -90,6 +90,27 @@ export async function PATCH(request: Request, context: RouteContext) {
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
     const { id } = await context.params;
+
+    // Protege o histórico: impede excluir produto presente em balanços finalizados
+    const closedUsageCount = await prisma.inventoryItem.count({
+      where: {
+        productId: id,
+        inventory: {
+          status: "CLOSED",
+        },
+      },
+    });
+
+    if (closedUsageCount > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Este produto faz parte de um ou mais balanços finalizados e não pode ser excluído para preservar o histórico financeiro.",
+        },
+        { status: 409 }
+      );
+    }
+
     await prisma.product.delete({ where: { id } });
     return NextResponse.json({ deleted: true });
   } catch (error) {

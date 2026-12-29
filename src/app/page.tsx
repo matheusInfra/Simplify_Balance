@@ -2,13 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ClipboardList,
-  Loader2,
-  Lock,
-  PlayCircle,
-  Plus,
-} from "lucide-react";
+import { ClipboardList, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { InventoryCard } from "@/components/InventoryCard";
@@ -69,65 +63,60 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header + Primary CTA */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Meus Inventários
-          </h1>
-          <p className="text-sm text-slate-500">
-            Inicie um balanço rápido, duplique contagens mensais ou consulte
-            sessões finalizadas.
-          </p>
-        </div>
+      {/* Cabeçalho direto e sem ruído */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+          Inventários
+        </h1>
 
-        <Button
-          size="lg"
-          onClick={() => setNewModalOpen(true)}
-          className="w-full sm:w-auto shadow-sm"
-        >
-          <Plus className="h-5 w-5" />
+        <Button size="md" onClick={() => setNewModalOpen(true)}>
+          <Plus className="h-4 w-4" />
           Novo Inventário
         </Button>
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-slate-500">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-          <span className="text-sm">Carregando inventários...</span>
+        <div className="flex items-center justify-center rounded-xl border border-slate-200/80 bg-white py-16 text-slate-500">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          <span className="text-sm">Carregando...</span>
         </div>
       ) : inventories.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-            <ClipboardList className="h-6 w-6" />
-          </div>
-          <h2 className="mt-3 text-base font-semibold text-slate-900">
-            Nenhum inventário criado ainda
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <ClipboardList className="mx-auto h-9 w-9 text-slate-300" />
+          <h2 className="mt-3 text-sm font-semibold text-slate-900">
+            Nenhum inventário ainda
           </h2>
-          <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
-            Crie sua primeira sessão de contagem para bipar itens e acompanhar
-            os totais em tempo real.
+          <p className="mx-auto mt-1 max-w-xs text-xs text-slate-500">
+            Crie sua primeira sessão para começar a bipar e acompanhar os totais.
           </p>
-          <Button className="mt-5" onClick={() => setNewModalOpen(true)}>
+          <Button
+            size="sm"
+            className="mt-4"
+            onClick={() => setNewModalOpen(true)}
+          >
             <Plus className="h-4 w-4" />
-            Criar primeiro inventário
+            Novo Inventário
           </Button>
         </div>
       ) : (
         <div className="space-y-7">
           {/* Em Andamento */}
-          <section className="space-y-3">
-            <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
-              <PlayCircle className="h-4 w-4" />
-              Em Andamento ({openInventories.length})
-            </h2>
+          <section className="space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Em andamento
+              </h2>
+              <span className="text-xs font-medium text-slate-400 tabular-nums">
+                {openInventories.length}
+              </span>
+            </div>
 
             {openInventories.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-center text-xs text-slate-500">
-                Nenhuma contagem em andamento no momento.
-              </div>
+              <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-400">
+                Nenhuma contagem em andamento.
+              </p>
             ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white divide-y divide-slate-100">
                 {openInventories.map((inv) => (
                   <InventoryCard
                     key={inv.id}
@@ -141,18 +130,18 @@ export default function HomePage() {
           </section>
 
           {/* Finalizados */}
-          <section className="space-y-3">
-            <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-              <Lock className="h-4 w-4" />
-              Finalizados ({closedInventories.length})
-            </h2>
-
-            {closedInventories.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-center text-xs text-slate-500">
-                Nenhum inventário finalizado ainda.
+          {closedInventories.length > 0 && (
+            <section className="space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Finalizados
+                </h2>
+                <span className="text-xs font-medium text-slate-400 tabular-nums">
+                  {closedInventories.length}
+                </span>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+
+              <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white divide-y divide-slate-100">
                 {closedInventories.map((inv) => (
                   <InventoryCard
                     key={inv.id}
@@ -162,16 +151,20 @@ export default function HomePage() {
                   />
                 ))}
               </div>
-            )}
-          </section>
+            </section>
+          )}
         </div>
       )}
 
       <NewInventoryModal
         open={newModalOpen}
         onClose={() => setNewModalOpen(false)}
-        onCreated={(created) => {
-          showToast(`Inventário "${created.name}" iniciado!`, "success");
+        onCreated={(created, message) => {
+          showToast(
+            message ?? `Inventário "${created.name}" iniciado!`,
+            "success",
+            message ? { duration: 4500 } : undefined
+          );
           router.push(`/inventories/${created.id}`);
         }}
       />

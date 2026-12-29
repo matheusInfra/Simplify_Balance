@@ -1,0 +1,27 @@
+# Dependências e builds locais
+node_modules
+.next
+.next-build-check
+out
+build
+*.tsbuildinfo
+
+# Git e ambiente local
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Banco local SQLite e backups
+prisma/*.db
+prisma/*.db-journal
+backups
+
+# Testes e documentação auxiliar
+src/__tests__
+intrucao.txt
+README.md
+DEPLOY_VPS.md
+npm-debug.log*
+.DS_Store

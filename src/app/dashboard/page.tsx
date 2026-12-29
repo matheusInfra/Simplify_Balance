@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BarChart3, Loader2, Plus } from "lucide-react";
+import { ArrowRight, BarChart3, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { DashboardKpis } from "@/components/dashboard/DashboardKpis";
@@ -47,32 +47,25 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header + Seletor de Inventário */}
+      {/* Cabeçalho compacto + seletor exclusivo de balanços encerrados */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Dashboard
-          </h1>
-          <p className="text-sm text-slate-500">
-            Patrimônio em estoque, distribuição por categoria e evolução dos
-            balanços.
-          </p>
-        </div>
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+          Dashboard
+        </h1>
 
         {data && data.inventories.length > 0 && (
           <div className="w-full sm:w-72">
             <label htmlFor="dashboard-inv-select" className="sr-only">
-              Filtrar por inventário
+              Selecionar balanço finalizado
             </label>
             <select
               id="dashboard-inv-select"
               value={selectedId}
               onChange={(e) => handleSelectInventory(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 shadow-2xs hover:border-slate-300 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 hover:border-slate-300 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             >
               {data.inventories.map((inv) => (
                 <option key={inv.id} value={inv.id}>
-                  {inv.status === "OPEN" ? "[Aberto] " : ""}
                   {inv.name}
                 </option>
               ))}
@@ -82,28 +75,43 @@ export default function DashboardPage() {
       </div>
 
       {loading && !data ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-20 text-slate-500">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+        <div className="flex items-center justify-center rounded-xl border border-slate-200/80 bg-white py-20 text-slate-500">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           <span className="text-sm">Calculando indicadores...</span>
         </div>
       ) : !data || !data.selectedInventory ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-            <BarChart3 className="h-6 w-6" />
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center space-y-3">
+          <BarChart3 className="mx-auto h-9 w-9 text-slate-300" />
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-slate-900">
+              {data && data.openInventoriesCount > 0
+                ? "Nenhum balanço finalizado ainda"
+                : "Sem dados para exibir ainda"}
+            </h2>
+            <p className="mx-auto max-w-sm text-xs leading-relaxed text-slate-500">
+              {data && data.openInventoriesCount > 0
+                ? "O Dashboard consolida apenas balanços encerrados para garantir números fiéis. Conclua sua contagem em andamento para visualizar KPIs e comparativos."
+                : "Crie, conte e finalize seu primeiro inventário para visualizar patrimônio e evolução histórica aqui."}
+            </p>
           </div>
-          <h2 className="mt-3 text-base font-semibold text-slate-900">
-            Sem dados para exibir ainda
-          </h2>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
-            Crie e conte seu primeiro inventário para visualizar patrimônio,
-            margem e comparativos aqui.
-          </p>
-          <Link href="/" className="mt-5 inline-block">
-            <Button>
-              <Plus className="h-4 w-4" />
-              Ir para Meus Inventários
-            </Button>
-          </Link>
+
+          <div className="pt-1">
+            {data?.latestOpenInventory ? (
+              <Link href={`/inventories/${data.latestOpenInventory.id}`}>
+                <Button size="sm">
+                  Abrir &ldquo;{data.latestOpenInventory.name}&rdquo;
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            ) : (
+              <Link href="/">
+                <Button size="sm">
+                  <Plus className="h-4 w-4" />
+                  Ir para Inventários
+                </Button>
+              </Link>
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-5">
@@ -115,7 +123,7 @@ export default function DashboardPage() {
 
           <BalanceComparisonList
             timeline={data.closedTimeline}
-            allInventories={data.inventories}
+            closedInventories={data.inventories}
           />
         </div>
       )}

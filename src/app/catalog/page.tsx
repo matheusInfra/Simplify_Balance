@@ -1,13 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  FolderPlus,
-  Package,
-  PackagePlus,
-  Tags,
-  Upload,
-} from "lucide-react";
+import { FolderPlus, PackagePlus, Upload } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { ProductsTab } from "@/components/catalog/ProductsTab";
@@ -73,73 +67,79 @@ export default function CatalogPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Catálogo Base
-          </h1>
-          <p className="text-sm text-slate-500">
-            Produtos, preços de custo/venda e categorias em um só lugar.
-          </p>
-        </div>
+      {/* Cabeçalho direto */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+          Catálogo
+        </h1>
 
         <div className="flex items-center gap-2">
           {tab === "products" ? (
             <>
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => setImportOpen(true)}
-                className="flex-1 sm:flex-none"
               >
-                <Upload className="h-4 w-4" />
+                <Upload className="h-3.5 w-3.5" />
                 Importar CSV
               </Button>
               <Button
+                size="sm"
                 onClick={() => setProductCreateTrigger((n) => n + 1)}
-                className="flex-1 sm:flex-none"
               >
-                <PackagePlus className="h-4 w-4" />
+                <PackagePlus className="h-3.5 w-3.5" />
                 Novo Produto
               </Button>
             </>
           ) : (
             <Button
+              size="sm"
               onClick={() => setCategoryCreateTrigger((n) => n + 1)}
-              className="w-full sm:w-auto"
             >
-              <FolderPlus className="h-4 w-4" />
+              <FolderPlus className="h-3.5 w-3.5" />
               Nova Categoria
             </Button>
           )}
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-2xs sm:max-w-sm">
+      {/* Abas minimalistas com sublinhado (sem caixa extra) */}
+      <div className="flex items-center gap-6 border-b border-slate-200/80">
         <button
           type="button"
           onClick={() => setTab("products")}
-          className={`flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+          className={`relative pb-2.5 text-sm font-medium transition-colors cursor-pointer ${
             tab === "products"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "text-slate-900 font-semibold"
+              : "text-slate-500 hover:text-slate-800"
           }`}
         >
-          <Package className="h-4 w-4" />
-          Produtos ({products.length})
+          <span>Produtos</span>
+          <span className="ml-1.5 text-xs text-slate-400 tabular-nums">
+            {products.length}
+          </span>
+          {tab === "products" && (
+            <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-blue-600" />
+          )}
         </button>
+
         <button
           type="button"
           onClick={() => setTab("categories")}
-          className={`flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+          className={`relative pb-2.5 text-sm font-medium transition-colors cursor-pointer ${
             tab === "categories"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "text-slate-900 font-semibold"
+              : "text-slate-500 hover:text-slate-800"
           }`}
         >
-          <Tags className="h-4 w-4" />
-          Categorias ({categories.length})
+          <span>Categorias</span>
+          <span className="ml-1.5 text-xs text-slate-400 tabular-nums">
+            {categories.length}
+          </span>
+          {tab === "categories" && (
+            <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-blue-600" />
+          )}
         </button>
       </div>
 

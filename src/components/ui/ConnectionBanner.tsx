@@ -25,14 +25,14 @@ export function ConnectionBanner() {
         <>
           <WifiOff className="h-3.5 w-3.5 shrink-0" />
           <span>
-            Sem conexão com a internet — reconecte para salvar novos bips e
-            alterações.
+            Modo offline ativo — bips serão salvos neste aparelho e
+            sincronizados ao reconectar.
           </span>
         </>
       ) : (
         <>
           <Wifi className="h-3.5 w-3.5 shrink-0" />
-          <span>Conexão restabelecida</span>
+          <span>Conexão restabelecida — sincronizando alterações...</span>
         </>
       )}
     </div>

@@ -100,7 +100,13 @@ export interface BalanceTimelineEntryDTO {
 }
 
 export interface DashboardDataDTO {
+  /** Apenas inventários finalizados (CLOSED), elegíveis para KPIs e comparativos */
   inventories: InventorySummaryDTO[];
+  openInventoriesCount: number;
+  latestOpenInventory: {
+    id: string;
+    name: string;
+  } | null;
   selectedInventory: {
     id: string;
     name: string;
@@ -116,4 +122,13 @@ export interface DashboardDataDTO {
     categoryBreakdown: CategoryDistributionDTO[];
   } | null;
   closedTimeline: BalanceTimelineEntryDTO[];
+}
+
+export interface ErpInventoryImportResultDTO {
+  inventory: InventorySummaryDTO;
+  matchedItems: number;
+  createdProducts: number;
+  unmatchedCodes: string[];
+  skipped: number;
+  errors: string[];
 }

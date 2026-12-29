@@ -147,3 +147,164 @@ export function parseProductsCsv(rawCsv: string): ParsedCsvResult {
 
   return { rows, skipped, errors };
 }
+
+export interface ParsedErpBalanceRow {
+  lineNum: number;
+  code: string;
+  expectedQty: number;
+  name: string | null;
+  costPrice: number | null;
+  salePrice: number | null;
+}
+
+export interface ParsedErpBalanceResult {
+  rows: ParsedErpBalanceRow[];
+  skipped: number;
+  errors: string[];
+  emptyReason?: string;
+}
+
+/**
+ * Faz o parse de um CSV exportado do ERP contendo o saldo teórico para auditoria.
+ * Aceita cabeçalhos flexíveis como: `ean;quantidade` ou `codigo,saldo,nome,custo,venda`.
+ * Se o mesmo código aparecer em mais de uma linha, consolida somando as quantidades esperadas.
+ */
+export function parseErpBalanceCsv(rawCsv: string): ParsedErpBalanceResult {
+  const cleanText = rawCsv.replace(/^\uFEFF/, "").trim();
+  const rawLines = cleanText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  if (rawLines.length === 0) {
+    return {
+      rows: [],
+      skipped: 0,
+      errors: [],
+      emptyReason: "O arquivo CSV está vazio.",
+    };
+  }
+
+  const delimiter = detectCsvDelimiter(rawLines[0]);
+  const firstCols = parseCsvLine(rawLines[0], delimiter).map(normalizeText);
+
+  const hasHeader =
+    firstCols.some((c) =>
+      ["ean", "codigo", "sku", "barcode", "quantidade", "saldo", "estoque", "qtd"].some(
+        (alias) => c.includes(alias)
+      )
+    );
+
+  let idxCode = 0;
+  let idxQty = 1;
+  let idxName = -1;
+  let idxCost = -1;
+  let idxSale = -1;
+
+  if (hasHeader) {
+    const findCol = (aliases: string[], fallback: number) => {
+      const found = firstCols.findIndex((c) =>
+        aliases.some((alias) => c.includes(alias))
+      );
+      return found >= 0 ? found : fallback;
+    };
+    idxCode = findCol(["ean", "codigo", "sku", "barcode"], 0);
+    idxQty = findCol(["quantidade", "saldo", "estoque", "qtd", "qty"], 1);
+    idxName = findCol(["nome", "produto", "descricao"], -1);
+    idxCost = findCol(["custo", "cost"], -1);
+    idxSale = findCol(["venda", "preco", "sale"], -1);
+  } else if (firstCols.length >= 3) {
+    idxName = 2;
+    if (firstCols.length >= 4) idxCost = 3;
+    if (firstCols.length >= 5) idxSale = 4;
+  }
+
+  const dataLines = hasHeader ? rawLines.slice(1) : rawLines;
+  if (dataLines.length === 0) {
+    return {
+      rows: [],
+      skipped: 0,
+      errors: [],
+      emptyReason: "O CSV contém apenas o cabeçalho, sem itens para importar.",
+    };
+  }
+
+  const mergedByCode = new Map<string, ParsedErpBalanceRow>();
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < dataLines.length; i++) {
+    const lineNum = hasHeader ? i + 2 : i + 1;
+    const cols = parseCsvLine(dataLines[i], delimiter);
+
+    const code = (cols[idxCode] ?? "").trim();
+    const rawQty = (cols[idxQty] ?? "").trim().replace(",", ".");
+
+    if (!code) {
+      skipped++;
+      errors.push(`Linha ${lineNum}: código/EAN vazio (ignorada).`);
+      continue;
+    }
+
+    if (!/^[0-9A-Za-z\-]{1,32}$/.test(code)) {
+      skipped++;
+      errors.push(`Linha ${lineNum}: código "${code}" inválido (ignorada).`);
+      continue;
+    }
+
+    const parsedNum = Number(rawQty);
+    if (
+      rawQty === "" ||
+      !Number.isFinite(parsedNum) ||
+      parsedNum < 0 ||
+      !Number.isInteger(parsedNum)
+    ) {
+      skipped++;
+      errors.push(
+        `Linha ${lineNum}: quantidade "${cols[idxQty] ?? ""}" inválida (use inteiro >= 0).`
+      );
+      continue;
+    }
+
+    const name =
+      idxName >= 0 && cols[idxName]?.trim()
+        ? cols[idxName].trim().slice(0, 120)
+        : null;
+    const costPrice =
+      idxCost >= 0 && cols[idxCost]?.trim()
+        ? parseCurrencyInput(cols[idxCost])
+        : null;
+    const salePrice =
+      idxSale >= 0 && cols[idxSale]?.trim()
+        ? parseCurrencyInput(cols[idxSale])
+        : null;
+
+    const mapKey = code.toUpperCase();
+    const existing = mergedByCode.get(mapKey);
+    if (existing) {
+      existing.expectedQty += parsedNum;
+      if (!existing.name && name) existing.name = name;
+      if (existing.costPrice === null && costPrice !== null) {
+        existing.costPrice = costPrice;
+      }
+      if (existing.salePrice === null && salePrice !== null) {
+        existing.salePrice = salePrice;
+      }
+    } else {
+      mergedByCode.set(mapKey, {
+        lineNum,
+        code,
+        expectedQty: parsedNum,
+        name,
+        costPrice,
+        salePrice,
+      });
+    }
+  }
+
+  return {
+    rows: Array.from(mergedByCode.values()),
+    skipped,
+    errors,
+  };
+}

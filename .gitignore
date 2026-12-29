@@ -10,6 +10,7 @@
 # production
 /build
 
+intrucao.txt
 # misc
 .DS_Store
 *.pem
@@ -23,9 +24,10 @@ yarn-error.log*
 .env
 .env*.local
 
-# prisma sqlite db
+# prisma sqlite db & backups
 prisma/*.db
 prisma/*.db-journal
+backups/
 
 # typescript
 *.tsbuildinfo

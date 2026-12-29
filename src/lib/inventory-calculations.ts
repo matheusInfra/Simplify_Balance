@@ -329,6 +329,80 @@ export function computeBalanceTimeline(
   return timelineAsc.reverse();
 }
 
+export interface SideBySideComparison {
+  a: {
+    id: string;
+    name: string;
+    totalUnits: number;
+    totalCost: number;
+    totalSale: number;
+    createdAt: string;
+    closedAt: string | null;
+  };
+  b: {
+    id: string;
+    name: string;
+    totalUnits: number;
+    totalCost: number;
+    totalSale: number;
+    createdAt: string;
+    closedAt: string | null;
+  };
+  unitsDelta: number;
+  unitsPct: number | null;
+  costDelta: number;
+  costPct: number | null;
+  saleDelta: number;
+  salePct: number | null;
+  isChronologicallyInverted: boolean;
+}
+
+/**
+ * Calcula comparativo lado a lado entre dois balanços distintos (Antes -> Depois).
+ * Retorna `null` se ambos apontarem para o mesmo balanço (`a.id === b.id`).
+ */
+export function computeSideBySideComparison<
+  T extends {
+    id: string;
+    name: string;
+    totalUnits: number;
+    totalCost: number;
+    totalSale: number;
+    createdAt: string;
+    closedAt: string | null;
+  },
+>(a: T | undefined, b: T | undefined): SideBySideComparison | null {
+  if (!a || !b || a.id === b.id) {
+    return null;
+  }
+
+  const unitsDelta = b.totalUnits - a.totalUnits;
+  const unitsPct =
+    a.totalUnits > 0 ? round2((unitsDelta / a.totalUnits) * 100) : null;
+  const costDelta = round2(b.totalCost - a.totalCost);
+  const costPct =
+    a.totalCost > 0 ? round2((costDelta / a.totalCost) * 100) : null;
+  const saleDelta = round2(b.totalSale - a.totalSale);
+  const salePct =
+    a.totalSale > 0 ? round2((saleDelta / a.totalSale) * 100) : null;
+
+  const aTime = new Date(a.closedAt ?? a.createdAt).getTime();
+  const bTime = new Date(b.closedAt ?? b.createdAt).getTime();
+  const isChronologicallyInverted = aTime > bTime;
+
+  return {
+    a,
+    b,
+    unitsDelta,
+    unitsPct,
+    costDelta,
+    costPct,
+    saleDelta,
+    salePct,
+    isChronologicallyInverted,
+  };
+}
+
 /**
  * Filtra e ordena os itens contados na tela de contagem.
  */

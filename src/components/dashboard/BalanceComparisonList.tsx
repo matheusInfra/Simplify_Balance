@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
-  Calendar,
   ChevronRight,
   GitCompareArrows,
-  History,
 } from "lucide-react";
 import { formatBRL } from "@/lib/currency";
+import { computeSideBySideComparison } from "@/lib/inventory-calculations";
 import type {
   BalanceTimelineEntryDTO,
   InventorySummaryDTO,
@@ -17,7 +18,8 @@ import type {
 
 interface BalanceComparisonListProps {
   timeline: BalanceTimelineEntryDTO[];
-  allInventories: InventorySummaryDTO[];
+  /** Apenas balanços encerrados (CLOSED) podem ser comparados lado a lado */
+  closedInventories: InventorySummaryDTO[];
 }
 
 function formatDate(iso: string) {
@@ -32,7 +34,7 @@ function formatDate(iso: string) {
   }
 }
 
-function DeltaBadge({
+function InlineDelta({
   value,
   formatted,
   pct,
@@ -41,24 +43,20 @@ function DeltaBadge({
   formatted: string;
   pct?: number | null;
 }) {
-  const isPos = value > 0;
-  const isNeg = value < 0;
-  const style = isPos
-    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-    : isNeg
-      ? "bg-rose-50 text-rose-700 border-rose-200"
-      : "bg-slate-100 text-slate-600 border-slate-200";
-
-  const sign = isPos ? "+" : "";
+  const color =
+    value > 0
+      ? "text-emerald-600"
+      : value < 0
+        ? "text-rose-600"
+        : "text-slate-400";
+  const sign = value > 0 ? "+" : "";
   const pctStr =
     pct !== null && pct !== undefined
       ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)}%)`
       : "";
 
   return (
-    <span
-      className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold tabular-nums ${style}`}
-    >
+    <span className={`text-xs font-semibold tabular-nums ${color}`}>
       {sign}
       {formatted}
       {pctStr}
@@ -66,267 +64,324 @@ function DeltaBadge({
   );
 }
 
+/**
+ * Histórico analítico limpo (Antes vs. Depois) exclusivamente entre balanços CLOSED.
+ * Garante seleção mutuamente exclusiva (nunca permite comparar o mesmo balanço consigo mesmo),
+ * oferece inversão rápida em 1 clique e alerta caso a ordem cronológica esteja invertida.
+ */
 export function BalanceComparisonList({
   timeline,
-  allInventories,
+  closedInventories,
 }: BalanceComparisonListProps) {
   const [compareOpen, setCompareOpen] = useState(false);
   const [leftId, setLeftId] = useState<string>(() =>
-    timeline.length >= 2 ? timeline[1].id : (allInventories[1]?.id ?? "")
+    closedInventories.length >= 2 ? closedInventories[1].id : ""
   );
   const [rightId, setRightId] = useState<string>(() =>
-    timeline.length >= 1 ? timeline[0].id : (allInventories[0]?.id ?? "")
+    closedInventories.length >= 1 ? closedInventories[0].id : ""
   );
 
+  // Sincronização defensiva: garante 2 IDs válidos e distintos caso a lista mude
+  useEffect(() => {
+    if (closedInventories.length < 2) {
+      setLeftId("");
+      setRightId(closedInventories[0]?.id ?? "");
+      return;
+    }
+
+    const validIds = new Set(closedInventories.map((i) => i.id));
+    const nextRight = validIds.has(rightId)
+      ? rightId
+      : closedInventories[0].id;
+    let nextLeft = validIds.has(leftId) ? leftId : closedInventories[1].id;
+
+    if (nextLeft === nextRight) {
+      const alternative = closedInventories.find((i) => i.id !== nextRight);
+      nextLeft = alternative?.id ?? "";
+    }
+
+    if (nextLeft !== leftId) setLeftId(nextLeft);
+    if (nextRight !== rightId) setRightId(nextRight);
+  }, [closedInventories, leftId, rightId]);
+
   const sideBySide = useMemo(() => {
-    const a = allInventories.find((i) => i.id === leftId);
-    const b = allInventories.find((i) => i.id === rightId);
-    if (!a || !b) return null;
+    const a = closedInventories.find((i) => i.id === leftId);
+    const b = closedInventories.find((i) => i.id === rightId);
+    return computeSideBySideComparison(a, b);
+  }, [closedInventories, leftId, rightId]);
 
-    const unitsDelta = b.totalUnits - a.totalUnits;
-    const unitsPct = a.totalUnits > 0 ? (unitsDelta / a.totalUnits) * 100 : null;
-    const costDelta = Math.round((b.totalCost - a.totalCost) * 100) / 100;
-    const costPct = a.totalCost > 0 ? (costDelta / a.totalCost) * 100 : null;
-    const saleDelta = Math.round((b.totalSale - a.totalSale) * 100) / 100;
-    const salePct = a.totalSale > 0 ? (saleDelta / a.totalSale) * 100 : null;
+  const canCompare = closedInventories.length >= 2;
 
-    return { a, b, unitsDelta, unitsPct, costDelta, costPct, saleDelta, salePct };
-  }, [allInventories, leftId, rightId]);
+  function handleSelectLeft(nextId: string) {
+    if (nextId === rightId) return;
+    setLeftId(nextId);
+  }
+
+  function handleSelectRight(nextId: string) {
+    if (nextId === leftId) return;
+    setRightId(nextId);
+  }
+
+  function handleSwap() {
+    setLeftId(rightId);
+    setRightId(leftId);
+  }
 
   return (
-    <section className="space-y-4">
-      {/* Comparativo Lado a Lado (2 inventários quaisquer) */}
-      {allInventories.length >= 2 && (
-        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
+    <section className="overflow-hidden rounded-xl border border-slate-200/80 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Histórico de Balanços
+          </h2>
+          <span className="text-xs text-slate-400 tabular-nums">
+            {timeline.length}
+          </span>
+        </div>
+
+        {canCompare ? (
           <button
             type="button"
             onClick={() => setCompareOpen((v) => !v)}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-50/70 transition-colors cursor-pointer sm:px-5"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
           >
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <GitCompareArrows className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Comparar dois balanços lado a lado
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Escolha qualquer par de sessões para analisar a variação
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-semibold text-blue-600">
-              {compareOpen ? "Recolher" : "Comparar"}
-            </span>
+            <GitCompareArrows className="h-3.5 w-3.5" />
+            {compareOpen ? "Fechar comparador" : "Comparar dois balanços"}
           </button>
+        ) : (
+          timeline.length === 1 && (
+            <span className="text-[11px] text-slate-400">
+              Finalize mais 1 balanço para comparar períodos
+            </span>
+          )
+        )}
+      </div>
 
-          {compareOpen && (
-            <div className="border-t border-slate-100 p-4 sm:p-5 space-y-4 bg-slate-50/40">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-600">
-                    Balanço A (Antes)
-                  </label>
-                  <select
-                    value={leftId}
-                    onChange={(e) => setLeftId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    {allInventories.map((inv) => (
-                      <option key={inv.id} value={inv.id}>
-                        {inv.name} ({formatDate(inv.closedAt ?? inv.createdAt)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+      {/* Comparador sob demanda (somente balanços CLOSED e distintos) */}
+      {compareOpen && canCompare && (
+        <div className="border-b border-slate-200/80 bg-slate-50/60">
+          <div className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-end">
+            <div className="flex-1 space-y-1 min-w-0">
+              <label
+                htmlFor="compare-left"
+                className="block text-[11px] font-medium uppercase tracking-wider text-slate-400"
+              >
+                Antes (Finalizado)
+              </label>
+              <select
+                id="compare-left"
+                value={leftId}
+                onChange={(e) => handleSelectLeft(e.target.value)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none"
+              >
+                {closedInventories.map((inv) => {
+                  const takenByRight = inv.id === rightId;
+                  return (
+                    <option
+                      key={inv.id}
+                      value={inv.id}
+                      disabled={takenByRight}
+                    >
+                      {inv.name} ({formatDate(inv.closedAt ?? inv.createdAt)})
+                      {takenByRight ? " — selecionado em Depois" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
 
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-600">
-                    Balanço B (Depois)
-                  </label>
-                  <select
-                    value={rightId}
-                    onChange={(e) => setRightId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    {allInventories.map((inv) => (
-                      <option key={inv.id} value={inv.id}>
-                        {inv.name} ({formatDate(inv.closedAt ?? inv.createdAt)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            <button
+              type="button"
+              onClick={handleSwap}
+              title="Inverter Antes e Depois"
+              aria-label="Inverter balanços comparados"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer sm:self-auto"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              <span className="sm:hidden">Inverter</span>
+            </button>
+
+            <div className="flex-1 space-y-1 min-w-0">
+              <label
+                htmlFor="compare-right"
+                className="block text-[11px] font-medium uppercase tracking-wider text-slate-400"
+              >
+                Depois (Finalizado)
+              </label>
+              <select
+                id="compare-right"
+                value={rightId}
+                onChange={(e) => handleSelectRight(e.target.value)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none"
+              >
+                {closedInventories.map((inv) => {
+                  const takenByLeft = inv.id === leftId;
+                  return (
+                    <option key={inv.id} value={inv.id} disabled={takenByLeft}>
+                      {inv.name} ({formatDate(inv.closedAt ?? inv.createdAt)})
+                      {takenByLeft ? " — selecionado em Antes" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+
+          {sideBySide?.isChronologicallyInverted && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/80 bg-amber-50/80 px-5 py-2 text-xs text-amber-900">
+              <span className="inline-flex items-center gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                O balanço em <strong>Antes</strong> é mais recente que o de{" "}
+                <strong>Depois</strong>.
+              </span>
+              <button
+                type="button"
+                onClick={handleSwap}
+                className="font-semibold text-amber-800 underline hover:text-amber-950 cursor-pointer"
+              >
+                Inverter ordem
+              </button>
+            </div>
+          )}
+
+          {sideBySide && (
+            <div className="grid grid-cols-1 divide-y divide-slate-200/70 border-t border-slate-200/70 sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
+              <div className="px-5 py-3 space-y-0.5">
+                <span className="text-[11px] text-slate-400">Unidades</span>
+                <p className="flex items-center gap-1 text-xs font-semibold text-slate-800 tabular-nums">
+                  <span>{sideBySide.a.totalUnits}</span>
+                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  <span>{sideBySide.b.totalUnits} un</span>
+                </p>
+                <InlineDelta
+                  value={sideBySide.unitsDelta}
+                  formatted={`${sideBySide.unitsDelta} un`}
+                  pct={sideBySide.unitsPct}
+                />
               </div>
 
-              {sideBySide && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      Unidades
-                    </span>
-                    <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900 tabular-nums">
-                      <span>{sideBySide.a.totalUnits} un</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{sideBySide.b.totalUnits} un</span>
-                    </p>
-                    <DeltaBadge
-                      value={sideBySide.unitsDelta}
-                      formatted={`${sideBySide.unitsDelta} un`}
-                      pct={sideBySide.unitsPct}
-                    />
-                  </div>
+              <div className="px-5 py-3 space-y-0.5">
+                <span className="text-[11px] text-slate-400">Custo</span>
+                <p className="flex flex-wrap items-center gap-1 text-xs font-semibold text-slate-800 tabular-nums">
+                  <span>{formatBRL(sideBySide.a.totalCost)}</span>
+                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  <span>{formatBRL(sideBySide.b.totalCost)}</span>
+                </p>
+                <InlineDelta
+                  value={sideBySide.costDelta}
+                  formatted={formatBRL(sideBySide.costDelta)}
+                  pct={sideBySide.costPct}
+                />
+              </div>
 
-                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      Valor em Custo
-                    </span>
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-900 tabular-nums">
-                      <span>{formatBRL(sideBySide.a.totalCost)}</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{formatBRL(sideBySide.b.totalCost)}</span>
-                    </p>
-                    <DeltaBadge
-                      value={sideBySide.costDelta}
-                      formatted={formatBRL(sideBySide.costDelta)}
-                      pct={sideBySide.costPct}
-                    />
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      Potencial de Venda
-                    </span>
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-900 tabular-nums">
-                      <span>{formatBRL(sideBySide.a.totalSale)}</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{formatBRL(sideBySide.b.totalSale)}</span>
-                    </p>
-                    <DeltaBadge
-                      value={sideBySide.saleDelta}
-                      formatted={formatBRL(sideBySide.saleDelta)}
-                      pct={sideBySide.salePct}
-                    />
-                  </div>
-                </div>
-              )}
+              <div className="px-5 py-3 space-y-0.5">
+                <span className="text-[11px] text-slate-400">Venda</span>
+                <p className="flex flex-wrap items-center gap-1 text-xs font-semibold text-slate-800 tabular-nums">
+                  <span>{formatBRL(sideBySide.a.totalSale)}</span>
+                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  <span>{formatBRL(sideBySide.b.totalSale)}</span>
+                </p>
+                <InlineDelta
+                  value={sideBySide.saleDelta}
+                  formatted={formatBRL(sideBySide.saleDelta)}
+                  pct={sideBySide.salePct}
+                />
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Histórico Cronológico — Antes e Depois */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5">
-        <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-blue-600" />
-            <h2 className="text-sm font-bold text-slate-900">
-              Histórico de Balanços — Antes e Depois
-            </h2>
-          </div>
-          <span className="text-xs text-slate-400">
-            {timeline.length}{" "}
-            {timeline.length === 1 ? "finalizado" : "finalizados"}
-          </span>
-        </div>
+      {/* Lista analítica limpa */}
+      {timeline.length === 0 ? (
+        <p className="py-10 text-center text-xs text-slate-400">
+          Finalize pelo menos um inventário para acompanhar a evolução aqui.
+        </p>
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {timeline.map((entry) => (
+            <Link
+              key={entry.id}
+              href={`/inventories/${entry.id}`}
+              className="group flex flex-col gap-2 px-5 py-3.5 hover:bg-slate-50/80 transition-colors sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
+                  {entry.name}
+                </p>
+                <p className="text-xs text-slate-400 tabular-nums">
+                  {formatDate(entry.date)} · {entry.totalItems} SKUs
+                </p>
+              </div>
 
-        {timeline.length === 0 ? (
-          <p className="py-8 text-center text-xs text-slate-500">
-            Finalize pelo menos um inventário para acompanhar a evolução dos
-            balanços aqui.
-          </p>
-        ) : (
-          <div className="mt-3 divide-y divide-slate-100">
-            {timeline.map((entry) => (
-              <Link
-                key={entry.id}
-                href={`/inventories/${entry.id}`}
-                className="group block py-4 first:pt-2 last:pb-1 hover:bg-slate-50/70 -mx-2 px-2 rounded-xl transition-colors"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                      <Calendar className="h-3.5 w-3.5" />
-                      <span>{formatDate(entry.date)}</span>
-                      <span>•</span>
-                      <span className="tabular-nums">
-                        {entry.totalItems} SKUs
-                      </span>
-                    </div>
-                    <h3 className="mt-0.5 text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
-                      {entry.name}
-                    </h3>
-                  </div>
-
-                  <ChevronRight className="h-5 w-5 shrink-0 text-slate-300 group-hover:text-blue-500 transition-colors" />
-                </div>
-
-                {entry.previous ? (
-                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="rounded-xl bg-slate-50 px-3 py-2.5 border border-slate-200/70 space-y-1">
-                      <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Unidades (vs. balanço anterior)
-                      </span>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 tabular-nums">
-                          {entry.previous.totalUnits} un
-                          <ArrowRight className="h-3 w-3 text-slate-400" />
-                          <strong className="text-slate-900">
-                            {entry.totalUnits} un
-                          </strong>
+              <div className="flex items-center justify-between gap-4 sm:justify-end sm:gap-6 shrink-0">
+                <div className="space-y-0.5 sm:text-right">
+                  <p className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 tabular-nums">
+                    {entry.previous ? (
+                      <>
+                        <span className="text-slate-400">
+                          {entry.previous.totalUnits}
                         </span>
-                        <DeltaBadge
-                          value={entry.previous.unitsDelta}
-                          formatted={`${entry.previous.unitsDelta} un`}
-                          pct={entry.previous.unitsDeltaPct}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-slate-50 px-3 py-2.5 border border-slate-200/70 space-y-1">
-                      <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Patrimônio Custo (vs. anterior)
-                      </span>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 tabular-nums">
-                          {formatBRL(entry.previous.totalCost)}
-                          <ArrowRight className="h-3 w-3 text-slate-400" />
-                          <strong className="text-slate-900">
-                            {formatBRL(entry.totalCost)}
-                          </strong>
-                        </span>
-                        <DeltaBadge
-                          value={entry.previous.costDelta}
-                          formatted={formatBRL(entry.previous.costDelta)}
-                          pct={entry.previous.costDeltaPct}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-slate-500 tabular-nums">
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-                      Balanço base inicial
-                    </span>
-                    <span>
-                      <strong className="text-slate-800">
+                        <ArrowRight className="h-3 w-3 text-slate-300" />
+                        <strong className="font-semibold text-slate-900">
+                          {entry.totalUnits} un
+                        </strong>
+                      </>
+                    ) : (
+                      <strong className="font-semibold text-slate-900">
                         {entry.totalUnits} un
                       </strong>
-                    </span>
-                    <span>•</span>
-                    <span>
-                      Custo:{" "}
-                      <strong className="text-slate-800">
+                    )}
+                  </p>
+                  <div className="block">
+                    {entry.previous ? (
+                      <InlineDelta
+                        value={entry.previous.unitsDelta}
+                        formatted={`${entry.previous.unitsDelta} un`}
+                      />
+                    ) : (
+                      <span className="text-[11px] text-slate-400">Base</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-0.5 text-right min-w-[7.5rem]">
+                  <p className="inline-flex items-center justify-end gap-1 text-xs font-medium text-slate-700 tabular-nums">
+                    {entry.previous ? (
+                      <>
+                        <span className="hidden text-slate-400 md:inline">
+                          {formatBRL(entry.previous.totalCost)}
+                        </span>
+                        <ArrowRight className="hidden h-3 w-3 text-slate-300 md:inline" />
+                        <strong className="font-semibold text-slate-900">
+                          {formatBRL(entry.totalCost)}
+                        </strong>
+                      </>
+                    ) : (
+                      <strong className="font-semibold text-slate-900">
                         {formatBRL(entry.totalCost)}
                       </strong>
-                    </span>
+                    )}
+                  </p>
+                  <div className="block">
+                    {entry.previous ? (
+                      <InlineDelta
+                        value={entry.previous.costDelta}
+                        formatted={formatBRL(entry.previous.costDelta)}
+                        pct={entry.previous.costDeltaPct}
+                      />
+                    ) : (
+                      <span className="text-[11px] text-slate-400">Custo</span>
+                    )}
                   </div>
-                )}
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
+                </div>
+
+                <ChevronRight className="hidden h-4 w-4 text-slate-300 group-hover:text-slate-600 sm:block" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -1,11 +1,10 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
-// SQLite para rodar local sem atrito.
-// Para migrar para PostgreSQL depois, altere apenas provider = "postgresql" e DATABASE_URL no .env.
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -60,4 +59,14 @@ model InventoryItem {
   @@unique([inventoryId, productId])
   @@index([inventoryId])
   @@index([productId])
+}
+
+model IdempotencyRecord {
+  key       String   @id
+  status    Int
+  body      Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }

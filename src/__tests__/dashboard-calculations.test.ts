@@ -3,6 +3,7 @@ import {
   computeBalanceTimeline,
   computeCategoryBreakdown,
   computeInventoryTotals,
+  computeSideBySideComparison,
 } from "@/lib/inventory-calculations";
 
 describe("Cálculos Financeiros e Dashboard", () => {
@@ -82,5 +83,42 @@ describe("Cálculos Financeiros e Dashboard", () => {
     // Primeiro balanço histórico não possui anterior
     expect(timeline[1].id).toBe("inv-nov");
     expect(timeline[1].previous).toBeNull();
+  });
+
+  it("bloqueia comparação do mesmo balanço consigo mesmo e detecta ordem cronológica invertida", () => {
+    const nov = {
+      id: "inv-nov",
+      name: "Balanço Novembro",
+      totalUnits: 100,
+      totalCost: 1000,
+      totalSale: 2000,
+      createdAt: "2026-11-30T10:00:00.000Z",
+      closedAt: "2026-11-30T12:00:00.000Z",
+    };
+    const dez = {
+      id: "inv-dez",
+      name: "Balanço Dezembro",
+      totalUnits: 120,
+      totalCost: 1250,
+      totalSale: 2500,
+      createdAt: "2026-12-20T10:00:00.000Z",
+      closedAt: "2026-12-20T12:00:00.000Z",
+    };
+
+    // Mesmo balanço -> bloqueado (null)
+    expect(computeSideBySideComparison(nov, nov)).toBeNull();
+
+    // Ordem cronológica normal
+    const normal = computeSideBySideComparison(nov, dez);
+    expect(normal).not.toBeNull();
+    expect(normal?.unitsDelta).toBe(20);
+    expect(normal?.costDelta).toBe(250);
+    expect(normal?.costPct).toBe(25);
+    expect(normal?.isChronologicallyInverted).toBe(false);
+
+    // Ordem cronológica invertida (Antes mais recente que Depois)
+    const inverted = computeSideBySideComparison(dez, nov);
+    expect(inverted?.isChronologicallyInverted).toBe(true);
+    expect(inverted?.unitsDelta).toBe(-20);
   });
 });
