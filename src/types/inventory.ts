@@ -1,5 +1,7 @@
 export type InventoryStatus = "OPEN" | "CLOSED";
 export type ScannerMode = "continuous" | "quantity";
+export type InventoryFilterMode = "all" | "pending" | "divergent";
+export type InventorySortMode = "recent" | "value_desc" | "category" | "alpha";
 
 export interface CategoryDTO {
   id: string;
@@ -33,6 +35,7 @@ export interface InventoryItemDTO {
   inventoryId: string;
   productId: string;
   quantity: number;
+  previousQty: number | null;
   unitCost: number;
   unitSale: number;
   updatedAt: string;

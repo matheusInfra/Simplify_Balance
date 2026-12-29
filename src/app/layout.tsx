@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { ToastProvider } from "@/components/ui/Toast";
+import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 
 export const metadata: Metadata = {
   title: "Simplify Balance",
@@ -35,6 +36,7 @@ export default function RootLayout({
     <html lang="pt-BR">
       <body className="min-h-dvh bg-slate-50 font-sans text-slate-900 antialiased">
         <ToastProvider>
+          <ConnectionBanner />
           <div className="min-h-dvh md:pl-64">
             <Navbar />
             <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-24 md:px-8 md:py-8">

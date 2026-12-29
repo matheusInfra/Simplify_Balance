@@ -3,39 +3,36 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { inventoryApi, ApiError } from "@/services/inventory-api";
 import { triggerScanFeedback } from "@/lib/feedback";
+import {
+  computeInventoryTotals,
+  filterAndSortInventoryItems,
+} from "@/lib/inventory-calculations";
 import type {
   CategoryDTO,
   InventoryDetailDTO,
+  InventoryFilterMode,
   InventoryItemDTO,
+  InventorySortMode,
   ProductDTO,
   ScannerMode,
 } from "@/types/inventory";
 
-function recomputeTotals(items: InventoryItemDTO[]) {
-  const totalItems = items.length;
-  const totalUnits = items.reduce((sum, it) => sum + it.quantity, 0);
-  const totalCost =
-    Math.round(
-      items.reduce((sum, it) => sum + it.quantity * it.unitCost, 0) * 100
-    ) / 100;
-  const totalSale =
-    Math.round(
-      items.reduce((sum, it) => sum + it.quantity * it.unitSale, 0) * 100
-    ) / 100;
-
-  return { totalItems, totalUnits, totalCost, totalSale };
-}
-
 export function useInventorySession(inventoryId: string) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { isOnline } = useOnlineStatus();
 
   const [inventory, setInventory] = useState<InventoryDetailDTO | null>(null);
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+
+  const [filter, setFilter] = useState<InventoryFilterMode>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [sort, setSort] = useState<InventorySortMode>("recent");
 
   const [scannerMode, setScannerMode] = useState<ScannerMode>("continuous");
   const [externalScannerMode, setExternalScannerMode] = useState(false);
@@ -58,6 +55,20 @@ export function useInventorySession(inventoryId: string) {
   const [duplicateBusy, setDuplicateBusy] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletingBusy, setDeletingBusy] = useState(false);
+
+  const requireOnline = useCallback(() => {
+    const onlineNow =
+      isOnline && (typeof navigator === "undefined" || navigator.onLine);
+    if (!onlineNow) {
+      showToast(
+        "Sem conexão com a internet. Aguarde a reconexão para salvar bips e alterações.",
+        "error",
+        { duration: 4000 }
+      );
+      return false;
+    }
+    return true;
+  }, [isOnline, showToast]);
 
   const loadData = useCallback(async () => {
     if (!inventoryId) return;
@@ -93,6 +104,14 @@ export function useInventorySession(inventoryId: string) {
     return map;
   }, [inventory]);
 
+  const visibleItems = useMemo(() => {
+    return filterAndSortInventoryItems(inventory?.items ?? [], {
+      filter,
+      categoryId: categoryFilter,
+      sort,
+    });
+  }, [inventory?.items, filter, categoryFilter, sort]);
+
   const flashSuccess = useCallback((productId: string) => {
     setFlashTrigger((n) => n + 1);
     setPageFlash(true);
@@ -110,10 +129,14 @@ export function useInventorySession(inventoryId: string) {
         (it) => it.productId !== updatedItem.productId
       );
       const nextItems = [updatedItem, ...filtered];
+      const totals = computeInventoryTotals(nextItems);
       return {
         ...prev,
         items: nextItems,
-        ...recomputeTotals(nextItems),
+        totalItems: totals.totalItems,
+        totalUnits: totals.totalUnits,
+        totalCost: totals.totalCost,
+        totalSale: totals.totalSale,
       };
     });
   }, []);
@@ -122,10 +145,14 @@ export function useInventorySession(inventoryId: string) {
     setInventory((prev) => {
       if (!prev) return prev;
       const nextItems = prev.items.filter((it) => it.productId !== productId);
+      const totals = computeInventoryTotals(nextItems);
       return {
         ...prev,
         items: nextItems,
-        ...recomputeTotals(nextItems),
+        totalItems: totals.totalItems,
+        totalUnits: totals.totalUnits,
+        totalCost: totals.totalCost,
+        totalSale: totals.totalSale,
       };
     });
   }, []);
@@ -133,6 +160,7 @@ export function useInventorySession(inventoryId: string) {
   const handleContinuousAddOne = useCallback(
     async (product: ProductDTO) => {
       if (!inventory || inventory.status === "CLOSED") return;
+      if (!requireOnline()) return;
 
       const existedBefore = countedByProductId.has(product.id);
       const prevQty = countedByProductId.get(product.id) ?? 0;
@@ -148,12 +176,12 @@ export function useInventorySession(inventoryId: string) {
         flashSuccess(product.id);
         setLastScanLabel(`${product.name} → ${updated.quantity} un`);
 
-        // Toast com botão "Desfazer" por 5 segundos
         showToast(`+1 ${product.name} (total: ${updated.quantity})`, "success", {
           duration: 5000,
           action: {
             label: "Desfazer",
             onClick: async () => {
+              if (!requireOnline()) return;
               try {
                 if (!existedBefore) {
                   await inventoryApi.removeInventoryItem(
@@ -188,6 +216,7 @@ export function useInventorySession(inventoryId: string) {
     },
     [
       inventory,
+      requireOnline,
       countedByProductId,
       applyItemUpdate,
       removeItemFromState,
@@ -200,6 +229,7 @@ export function useInventorySession(inventoryId: string) {
     async (rawCode: string) => {
       const code = rawCode.trim();
       if (!code || !inventory || inventory.status === "CLOSED") return;
+      if (!requireOnline()) return;
 
       try {
         const exact = await inventoryApi.lookupProductByCode(code);
@@ -231,7 +261,7 @@ export function useInventorySession(inventoryId: string) {
         showToast("Erro ao consultar o catálogo.", "error");
       }
     },
-    [inventory, scannerMode, handleContinuousAddOne, showToast]
+    [inventory, requireOnline, scannerMode, handleContinuousAddOne, showToast]
   );
 
   const handleBottomSheetConfirm = useCallback(
@@ -241,6 +271,7 @@ export function useInventorySession(inventoryId: string) {
       quantity: number;
     }) => {
       if (!inventory) return;
+      if (!requireOnline()) return;
       setSheetBusy(true);
       try {
         const updated = await inventoryApi.upsertInventoryItem(
@@ -264,12 +295,13 @@ export function useInventorySession(inventoryId: string) {
         setSheetBusy(false);
       }
     },
-    [inventory, applyItemUpdate, flashSuccess, showToast]
+    [inventory, requireOnline, applyItemUpdate, flashSuccess, showToast]
   );
 
   const handleBottomSheetRemove = useCallback(
     async (productId: string) => {
       if (!inventory) return;
+      if (!requireOnline()) return;
       setSheetBusy(true);
       try {
         await inventoryApi.removeInventoryItem(inventory.id, productId);
@@ -285,11 +317,12 @@ export function useInventorySession(inventoryId: string) {
         setSheetBusy(false);
       }
     },
-    [inventory, removeItemFromState, showToast]
+    [inventory, requireOnline, removeItemFromState, showToast]
   );
 
   const handleCloseInventory = useCallback(async () => {
     if (!inventory) return;
+    if (!requireOnline()) return;
     setClosingBusy(true);
     try {
       const closed = await inventoryApi.closeInventory(inventory.id);
@@ -304,10 +337,11 @@ export function useInventorySession(inventoryId: string) {
     } finally {
       setClosingBusy(false);
     }
-  }, [inventory, showToast]);
+  }, [inventory, requireOnline, showToast]);
 
   const handleReopenInventory = useCallback(async () => {
     if (!inventory) return;
+    if (!requireOnline()) return;
     setReopeningBusy(true);
     try {
       const reopened = await inventoryApi.reopenInventory(inventory.id);
@@ -322,15 +356,16 @@ export function useInventorySession(inventoryId: string) {
     } finally {
       setReopeningBusy(false);
     }
-  }, [inventory, showToast]);
+  }, [inventory, requireOnline, showToast]);
 
   const handleDuplicateInventory = useCallback(async () => {
     if (!inventory) return;
+    if (!requireOnline()) return;
     setDuplicateBusy(true);
     try {
       const duplicated = await inventoryApi.duplicateInventory(inventory.id);
       showToast(
-        `Sessão duplicada com ${duplicated.totalItems} produtos zerados!`,
+        `Sessão duplicada com ${duplicated.totalItems} produtos e referência anterior!`,
         "success"
       );
       router.push(`/inventories/${duplicated.id}`);
@@ -342,10 +377,11 @@ export function useInventorySession(inventoryId: string) {
     } finally {
       setDuplicateBusy(false);
     }
-  }, [inventory, router, showToast]);
+  }, [inventory, requireOnline, router, showToast]);
 
   const handleDeleteInventory = useCallback(async () => {
     if (!inventory) return;
+    if (!requireOnline()) return;
     setDeletingBusy(true);
     try {
       await inventoryApi.deleteInventory(inventory.id);
@@ -359,7 +395,7 @@ export function useInventorySession(inventoryId: string) {
     } finally {
       setDeletingBusy(false);
     }
-  }, [inventory, router, showToast]);
+  }, [inventory, requireOnline, router, showToast]);
 
   const handleQuickCreated = useCallback(
     (createdItem: InventoryItemDTO) => {
@@ -379,8 +415,16 @@ export function useInventorySession(inventoryId: string) {
     categories,
     loading,
     notFound,
+    isOnline,
     isClosed: inventory?.status === "CLOSED",
     countedByProductId,
+    visibleItems,
+    filter,
+    setFilter,
+    categoryFilter,
+    setCategoryFilter,
+    sort,
+    setSort,
     scannerMode,
     setScannerMode,
     externalScannerMode,

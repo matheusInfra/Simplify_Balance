@@ -1,0 +1,95 @@
+Atue como um Engenheiro de Software Sênior Full-Stack e Especialista em UI/UX Mobile-First. Vamos evoluir o aplicativo **Simplify Balance** com melhorias de **regras de negócio (detecção de divergências e conferência pré-encerramento), usabilidade em campo (filtros, ordenação e resiliência offline), refatoração preventiva e testes das regras críticas**.
+
+**Fora de escopo nesta etapa:** não implementar geração/impressão de etiquetas, Docker/conteinerização ou camada de autenticação.
+
+---
+
+### 1. Detecção de Divergência ao Duplicar Inventários (Banco + API + UI)
+1. **Schema (`prisma/schema.prisma`):**
+   - Adicionar o campo opcional `previousQty Int?` no modelo `InventoryItem`.
+   - Gerar a migration correspondente e atualizar o `prisma/seed.ts` para incluir ao menos um inventário duplicado com `previousQty` preenchido para testes.
+2. **Regra na Rota `/api/inventories/[id]/duplicate`:**
+   - Ao duplicar um inventário anterior, copiar a lista de produtos com `quantity: 0` e gravar em `previousQty` a quantidade que constava no inventário de origem.
+   - Itens adicionados manualmente depois (que não estavam no balanço anterior) ficam com `previousQty: null`.
+3. **Visualização no `CountedItemCard.tsx`:**
+   - Quando `previousQty` estiver presente, exibir um indicador discreto abaixo ou ao lado da quantidade atual:
+     - Ex: `Anterior: 12` + badge sutil de status:
+       - `quantity === 0`: cinza/âmbar (*Pendente*).
+       - `quantity === previousQty`: verde (*Conferido / Igual*).
+       - `quantity !== previousQty` (e `> 0`): indicador da diferença (`+3` em azul/verde ou `-2` em vermelho/âmbar).
+   - Atualizar também o `/api/inventories/[id]/export` (CSV) para incluir as colunas `Qtd Anterior` e `Divergencia` quando houver itens com `previousQty`.
+
+---
+
+### 2. Lista de Conferência Pré-Encerramento (`CloseInventoryReviewModal.tsx`)
+Ao clicar em **"Finalizar Inventário"**, em vez de encerrar direto ou mostrar um alerta genérico, o sistema deve abrir uma **tela/modal de conferência completa** (full-screen no mobile, modal largo no desktop) para o usuário auditar o balanço antes de travá-lo como `CLOSED`:
+
+1. **Cenário A — Balanço com Histórico (possui itens com `previousQty`):**
+   - **Bloco de Resumo Comparativo (Antes vs. Depois):**
+     - Unidades Totais: `Anterior → Atual` com badge de variação (`+X` / `-X`).
+     - Valor Total em Custo (R$): `Anterior → Atual` com variação em R$ e %.
+     - Valor Total em Venda (R$): `Anterior → Atual` com variação em R$.
+   - **Alertas de Atenção (não bloqueantes, mas visíveis):**
+     - Destacar quantos itens ficaram **Pendentes (`Qtd = 0`)** e quantos apresentam **Divergência (`Atual ≠ Anterior`)**.
+   - **Lista de Conferência:**
+     - Toggle rápido no topo da lista: **`Divergentes e Pendentes`** (padrão quando houver diferenças) | **`Todos os Itens`**.
+     - Cada linha/card mostra: Nome do item, Categoria, `Antes → Depois`, diferença (`+2` / `-3`) e impacto financeiro em custo.
+2. **Cenário B — Balanço Único (nenhum item possui `previousQty`):**
+   - **Bloco de Resumo Consolidado:**
+     - Total de SKUs contados, Total de Unidades, Patrimônio a Preço de Custo (R$), Potencial de Venda (R$) e Lucro Bruto Estimado.
+     - Mini-resumo agrupado por categoria.
+   - **Alertas Informativos:**
+     - Avisar discretamente caso existam itens com quantidade `0` ou itens sem preço de custo/venda preenchido (`R$ 0,00`), sem impedir o encerramento.
+   - **Lista de Conferência:**
+     - Lista limpa e rolável com todos os itens contados (Nome, Categoria, Qtd, Valor Total Custo).
+3. **Ações no Rodapé Fixo:**
+   - Botão secundário: **`Voltar e Ajustar`** (fecha a conferência para o usuário corrigir qualquer item).
+   - Botão primário de confirmação: **`Confirmar e Encerrar Balanço`** (executa o `POST /api/inventories/[id]/close` e mostra feedback de sucesso).
+
+---
+
+### 3. Filtros Rápidos e Ordenação na Tela de Contagem (`/inventories/[id]`)
+Em inventários com muitos itens, o operador precisa revisar o que falta contar e auditar os itens de maior impacto rapidamente:
+- Crie um subcomponente dedicado `src/components/InventoryToolbar.tsx` posicionado logo acima da lista de itens contados.
+- **Pílulas de Filtro Rápido (scroll horizontal limpo no mobile):**
+  - `Todos`
+  - `Pendentes (Qtd = 0)` — exibe contador de quantos itens ainda estão zerados.
+  - `Divergentes` — exibe apenas itens onde `previousQty !== null && quantity !== previousQty` (mostrar esta pílula apenas se o inventário tiver itens com `previousQty`).
+  - Seletor compacto de filtro por **Categoria**.
+- **Seletor de Ordenação:**
+  - `Últimos bipados` (padrão — ordena por `updatedAt` desc).
+  - `Maior valor total` (`quantity * unitCost` desc).
+  - `Por categoria` (agrupado alfabeticamente por categoria e nome).
+  - `A–Z` (ordem alfabética por nome do produto).
+
+---
+
+### 4. Resiliência Offline e Aviso de Conexão
+Estoques e depósitos costumam ter quedas momentâneas de Wi-Fi/4G:
+- Crie um hook `src/hooks/useOnlineStatus.ts` (monitorando `navigator.onLine` e os eventos `online`/`offline` do `window`).
+- Crie um componente `src/components/ui/ConnectionBanner.tsx` inserido no `layout.tsx`:
+  - Quando ficar offline: exibir um banner fixo e discreto no topo em cor âmbar/vermelho: *"Sem conexão com a internet — reconecte para salvar novos bips e alterações."*
+  - Quando a conexão voltar: exibir brevemente um aviso verde (*"Conexão restabelecida"*) que some automaticamente após 3 segundos.
+- Na tela de contagem (`useInventorySession.ts`), impedir o disparo silencioso de bips/alterações enquanto estiver offline, exibindo um Toast claro orientando a aguardar a reconexão (evitando perda de dados sem o usuário perceber).
+
+---
+
+### 5. Refatoração Preventiva de Componentes
+Mantenha o código limpo e modularizado para evitar arquivos monolíticos:
+- Em `src/app/inventories/[id]/page.tsx`, garanta que a barra de filtros/ordenação, o cabeçalho de ações e o modal de conferência fiquem isolados em subcomponentes (`InventoryToolbar.tsx`, `InventoryHeader.tsx`, `CloseInventoryReviewModal.tsx`), reduzindo o tamanho da página principal.
+- Garanta que `src/types/inventory.ts`, `src/lib/validations.ts` e `src/services/inventory-api.ts` estejam 100% tipados para `previousQty` e os novos parâmetros.
+
+---
+
+### 6. Testes Automatizados das Regras Críticas (Vitest)
+Configure **Vitest** (`vitest` no `devDependencies` + script `"test": "vitest run"` no `package.json`) e crie uma suíte enxuta e objetiva em `src/__tests__/` cobrindo as regras de negócio que não podem quebrar:
+1. **Lógica de Inventário, Divergência e Conferência:** soma vs. substituição de quantidades, bloqueio de edição/adição quando o inventário está `CLOSED`, preservação de `previousQty` na duplicação e cálculo correto do resumo pré-encerramento (com e sem `previousQty`).
+2. **Cálculos Financeiros e Dashboard:** cálculo de patrimônio a preço de custo, potencial de venda, lucro bruto estimado e variação "Antes vs. Depois" entre balanços.
+3. **Validações e Importação CSV:** parser/validação de linhas válidas e inválidas no CSV, tratamento de moeda (`src/lib/currency.ts`) e geração de código interno (`src/lib/internal-code.ts`).
+
+---
+
+### Critério de Conclusão
+Execute as alterações passo a passo (Schema/Migration → APIs → Componentes UI/UX e Conferência → Testes). Ao finalizar, valide e confirme que:
+1. `npm test` passa 100% sem falhas.
+2. `npm run build` compila sem erros de TypeScript ou Next.js.

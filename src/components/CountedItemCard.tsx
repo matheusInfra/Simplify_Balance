@@ -1,8 +1,10 @@
 "use client";
 
 import React from "react";
+import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatBRL } from "@/lib/currency";
+import { getItemDivergenceInfo } from "@/lib/inventory-calculations";
 import type { InventoryItemDTO } from "@/types/inventory";
 
 interface CountedItemCardProps {
@@ -20,6 +22,8 @@ export function CountedItemCard({
 }: CountedItemCardProps) {
   const { product } = item;
   const lineCost = item.quantity * item.unitCost;
+  const hasPrev = item.previousQty !== null && item.previousQty !== undefined;
+  const divergence = getItemDivergenceInfo(item);
 
   const content = (
     <div
@@ -36,7 +40,7 @@ export function CountedItemCard({
           {product.name}
         </p>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {product.category ? (
             <Badge color={product.category.color} className="py-0 text-[11px]">
               {product.category.name}
@@ -65,21 +69,59 @@ export function CountedItemCard({
         </div>
       </div>
 
+      {/* Quantidade em destaque + Indicador discreto de Divergência */}
       <div className="flex flex-col items-end shrink-0 pl-2">
-        <span
-          className={`text-2xl font-extrabold leading-none tabular-nums ${
-            highlighted
-              ? "text-emerald-700"
-              : item.quantity === 0
-                ? "text-slate-400"
-                : "text-slate-900"
-          }`}
-        >
-          {item.quantity}
-        </span>
-        <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-          {item.quantity === 1 ? "unid." : "unids."}
-        </span>
+        <div className="flex items-baseline gap-1">
+          <span
+            className={`text-2xl font-extrabold leading-none tabular-nums ${
+              highlighted
+                ? "text-emerald-700"
+                : item.quantity === 0
+                  ? "text-slate-400"
+                  : "text-slate-900"
+            }`}
+          >
+            {item.quantity}
+          </span>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            un
+          </span>
+        </div>
+
+        {hasPrev && (
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <span className="text-[11px] text-slate-400 tabular-nums">
+              Ant: {item.previousQty}
+            </span>
+
+            {divergence.status === "pending" && (
+              <span className="rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                Pendente
+              </span>
+            )}
+
+            {divergence.status === "matched" && (
+              <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                <Check className="h-2.5 w-2.5" />
+                Igual
+              </span>
+            )}
+
+            {divergence.status === "divergent" && divergence.delta !== null && (
+              <span
+                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                  divergence.delta > 0
+                    ? "bg-blue-50 border-blue-200 text-blue-700"
+                    : "bg-rose-50 border-rose-200 text-rose-700"
+                }`}
+              >
+                {divergence.delta > 0
+                  ? `+${divergence.delta}`
+                  : divergence.delta}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

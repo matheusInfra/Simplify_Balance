@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Iniciando seed do Simplify Balance (Preços, Códigos Internos e 4 Sessões)...");
+  console.log("Iniciando seed do Simplify Balance (Divergências, Snapshots e Sessões)...");
 
   const categoriesData = [
     { name: "Bebidas", color: "#0284c7" },
@@ -197,130 +197,133 @@ async function main() {
     });
   }
 
-  // Recria inventários de exemplo apenas se ainda não houver sessões com snapshots preenchidos
-  const existingCount = await prisma.inventory.count();
-  const hasPricedItems = await prisma.inventoryItem.count({
-    where: { unitCost: { gt: 0 } },
+  // Garante que haja ao menos um inventário com previousQty preenchido (para testar divergências)
+  const hasPreviousQtyData = await prisma.inventoryItem.count({
+    where: { previousQty: { not: null } },
   });
 
-  if (existingCount === 0 || hasPricedItems === 0) {
-    if (existingCount > 0) {
-      await prisma.inventory.deleteMany();
-    }
-
+  if (hasPreviousQtyData === 0) {
     const daysAgo = (days: number, hoursOffset = 0) =>
       new Date(Date.now() - days * 86400000 - hoursOffset * 3600000);
 
     const makeItem = (
       key: string,
       quantity: number,
-      costFactor = 1,
-      saleFactor = 1
+      opts?: { previousQty?: number | null; costFactor?: number; saleFactor?: number }
     ) => {
       const p = productMap.get(key)!;
+      const costFactor = opts?.costFactor ?? 1;
+      const saleFactor = opts?.saleFactor ?? 1;
       return {
         productId: p.id,
         quantity,
+        previousQty: opts?.previousQty ?? null,
         unitCost: Math.round(p.costPrice * costFactor * 100) / 100,
         unitSale: Math.round(p.salePrice * saleFactor * 100) / 100,
       };
     };
 
-    // 1. Balanço Outubro (Finalizado - 60 dias atrás, preços históricos ligeiramente menores)
-    await prisma.inventory.create({
-      data: {
-        name: "Balanço Outubro — Estoque Geral",
-        status: "CLOSED",
-        createdAt: daysAgo(60, 3),
-        closedAt: daysAgo(60, 0),
-        items: {
-          create: [
-            makeItem("agua", 40, 0.95, 0.95),
-            makeItem("cafe", 12, 0.92, 0.95),
-            makeItem("refri", 30, 0.95, 0.95),
-            makeItem("arroz", 10, 0.94, 0.95),
-            makeItem("biscoito", 18, 0.95, 0.95),
-            makeItem("detergente", 24, 0.95, 0.95),
-            makeItem("sulfite", 8, 0.95, 0.95),
-            makeItem("cabo", 10, 0.95, 0.95),
-          ],
+    const existingCount = await prisma.inventory.count();
+    if (existingCount === 0) {
+      // 1. Balanço Outubro (Finalizado - 60 dias atrás)
+      await prisma.inventory.create({
+        data: {
+          name: "Balanço Outubro — Estoque Geral",
+          status: "CLOSED",
+          createdAt: daysAgo(60, 3),
+          closedAt: daysAgo(60, 0),
+          items: {
+            create: [
+              makeItem("agua", 40, { costFactor: 0.95, saleFactor: 0.95 }),
+              makeItem("cafe", 12, { costFactor: 0.92, saleFactor: 0.95 }),
+              makeItem("refri", 30, { costFactor: 0.95, saleFactor: 0.95 }),
+              makeItem("arroz", 10, { costFactor: 0.94, saleFactor: 0.95 }),
+              makeItem("biscoito", 18, { costFactor: 0.95, saleFactor: 0.95 }),
+              makeItem("detergente", 24, { costFactor: 0.95, saleFactor: 0.95 }),
+              makeItem("sulfite", 8, { costFactor: 0.95, saleFactor: 0.95 }),
+              makeItem("cabo", 10, { costFactor: 0.95, saleFactor: 0.95 }),
+            ],
+          },
         },
-      },
-    });
+      });
 
-    // 2. Balanço Novembro (Finalizado - 30 dias atrás)
-    await prisma.inventory.create({
-      data: {
-        name: "Balanço Novembro — Estoque Geral",
-        status: "CLOSED",
-        createdAt: daysAgo(30, 2),
-        closedAt: daysAgo(30, 0),
-        items: {
-          create: [
-            makeItem("agua", 52),
-            makeItem("cafe", 16),
-            makeItem("refri", 36),
-            makeItem("arroz", 15),
-            makeItem("biscoito", 22),
-            makeItem("detergente", 20),
-            makeItem("alcool", 14),
-            makeItem("sulfite", 11),
-            makeItem("caneta", 5),
-            makeItem("cabo", 12),
-            makeItem("saco_craft", 8),
-          ],
+      // 2. Balanço Novembro (Finalizado - 30 dias atrás)
+      await prisma.inventory.create({
+        data: {
+          name: "Balanço Novembro — Estoque Geral",
+          status: "CLOSED",
+          createdAt: daysAgo(30, 2),
+          closedAt: daysAgo(30, 0),
+          items: {
+            create: [
+              makeItem("agua", 52),
+              makeItem("cafe", 16),
+              makeItem("refri", 36),
+              makeItem("arroz", 15),
+              makeItem("biscoito", 22),
+              makeItem("detergente", 20),
+              makeItem("alcool", 14),
+              makeItem("sulfite", 11),
+              makeItem("caneta", 5),
+              makeItem("cabo", 12),
+              makeItem("saco_craft", 8),
+            ],
+          },
         },
-      },
-    });
+      });
 
-    // 3. Balanço Dezembro (Finalizado - 7 dias atrás)
-    await prisma.inventory.create({
-      data: {
-        name: "Balanço Dezembro — Fechamento Mensal",
-        status: "CLOSED",
-        createdAt: daysAgo(7, 2),
-        closedAt: daysAgo(7, 0),
-        items: {
-          create: [
-            makeItem("agua", 64),
-            makeItem("cafe", 20),
-            makeItem("refri", 48),
-            makeItem("arroz", 18),
-            makeItem("biscoito", 26),
-            makeItem("detergente", 28),
-            makeItem("alcool", 16),
-            makeItem("sulfite", 14),
-            makeItem("caneta", 7),
-            makeItem("cabo", 15),
-            makeItem("pilha", 18),
-            makeItem("saco_craft", 10),
-            makeItem("pano_micro", 15),
-          ],
+      // 3. Balanço Dezembro (Finalizado - 7 dias atrás)
+      await prisma.inventory.create({
+        data: {
+          name: "Balanço Dezembro — Fechamento Mensal",
+          status: "CLOSED",
+          createdAt: daysAgo(7, 2),
+          closedAt: daysAgo(7, 0),
+          items: {
+            create: [
+              makeItem("agua", 64),
+              makeItem("cafe", 20),
+              makeItem("refri", 48),
+              makeItem("arroz", 18),
+              makeItem("biscoito", 26),
+              makeItem("detergente", 28),
+              makeItem("alcool", 16),
+              makeItem("sulfite", 14),
+              makeItem("caneta", 7),
+              makeItem("cabo", 15),
+              makeItem("pilha", 18),
+              makeItem("saco_craft", 10),
+              makeItem("pano_micro", 15),
+            ],
+          },
         },
-      },
-    });
+      });
+    }
 
-    // 4. Inventário em Andamento (OPEN - hoje)
+    // 4. Inventário Duplicado em Andamento (com previousQty preenchido: conferidos, divergentes, pendentes e 1 item novo)
     await prisma.inventory.create({
       data: {
-        name: "Conferência Semanal — Depósito Principal",
+        name: "Recontagem Janeiro — Base Dezembro",
         status: "OPEN",
         createdAt: daysAgo(0, 1),
         items: {
           create: [
-            makeItem("agua", 48),
-            makeItem("cafe", 9),
-            makeItem("detergente", 18),
-            makeItem("sulfite", 11),
-            makeItem("cabo", 7),
-            makeItem("saco_craft", 6),
+            makeItem("agua", 64, { previousQty: 64 }), // Conferido / Igual
+            makeItem("cafe", 23, { previousQty: 20 }), // Divergência positiva (+3)
+            makeItem("refri", 42, { previousQty: 48 }), // Divergência negativa (-6)
+            makeItem("arroz", 0, { previousQty: 18 }), // Pendente (Qtd = 0)
+            makeItem("detergente", 28, { previousQty: 28 }), // Conferido / Igual
+            makeItem("sulfite", 11, { previousQty: 14 }), // Divergência negativa (-3)
+            makeItem("cabo", 0, { previousQty: 15 }), // Pendente (Qtd = 0)
+            makeItem("saco_craft", 12, { previousQty: 10 }), // Divergência positiva (+2)
+            makeItem("pano_micro", 8, { previousQty: null }), // Novo item adicionado nesta sessão
           ],
         },
       },
     });
   }
 
-  console.log("Seed concluído! (13 produtos + 3 balanços finalizados + 1 aberto)");
+  console.log("Seed concluído! (Com sessão duplicada contendo previousQty para testes de divergência)");
 }
 
 main()

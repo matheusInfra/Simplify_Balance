@@ -57,19 +57,38 @@ export async function GET(_request: Request, context: RouteContext) {
       );
     }
 
-    const header = [
-      "Codigo Interno",
-      "EAN",
-      "Produto",
-      "Categoria",
-      "Quantidade",
-      "Valor Custo Unit.",
-      "Valor Venda Unit.",
-      "Total Custo",
-      "Total Venda",
-    ];
+    const hasPreviousQty = inventory.items.some(
+      (item) => item.previousQty !== null
+    );
+
+    const header = hasPreviousQty
+      ? [
+          "Codigo Interno",
+          "EAN",
+          "Produto",
+          "Categoria",
+          "Qtd Anterior",
+          "Quantidade",
+          "Divergencia",
+          "Valor Custo Unit.",
+          "Valor Venda Unit.",
+          "Total Custo",
+          "Total Venda",
+        ]
+      : [
+          "Codigo Interno",
+          "EAN",
+          "Produto",
+          "Categoria",
+          "Quantidade",
+          "Valor Custo Unit.",
+          "Valor Venda Unit.",
+          "Total Custo",
+          "Total Venda",
+        ];
 
     let totalUnits = 0;
+    let totalPrevUnits = 0;
     let grandTotalCost = 0;
     let grandTotalSale = 0;
 
@@ -77,8 +96,31 @@ export async function GET(_request: Request, context: RouteContext) {
       const lineCost = item.quantity * item.unitCost;
       const lineSale = item.quantity * item.unitSale;
       totalUnits += item.quantity;
+      if (item.previousQty !== null) {
+        totalPrevUnits += item.previousQty;
+      }
       grandTotalCost += lineCost;
       grandTotalSale += lineSale;
+
+      if (hasPreviousQty) {
+        const diff =
+          item.previousQty !== null ? item.quantity - item.previousQty : "";
+        return [
+          escapeCsvCell(item.product.internalCode ?? ""),
+          escapeCsvCell(item.product.ean ?? ""),
+          escapeCsvCell(item.product.name),
+          escapeCsvCell(item.product.category?.name ?? "Sem categoria"),
+          escapeCsvCell(item.previousQty ?? ""),
+          escapeCsvCell(item.quantity),
+          escapeCsvCell(
+            typeof diff === "number" && diff > 0 ? `+${diff}` : diff
+          ),
+          escapeCsvCell(formatMoneyCsv(item.unitCost)),
+          escapeCsvCell(formatMoneyCsv(item.unitSale)),
+          escapeCsvCell(formatMoneyCsv(lineCost)),
+          escapeCsvCell(formatMoneyCsv(lineSale)),
+        ];
+      }
 
       return [
         escapeCsvCell(item.product.internalCode ?? ""),
@@ -93,17 +135,32 @@ export async function GET(_request: Request, context: RouteContext) {
       ];
     });
 
-    const summaryRow = [
-      "",
-      "",
-      escapeCsvCell(`TOTAIS (${inventory.items.length} SKUs)`),
-      "",
-      escapeCsvCell(totalUnits),
-      "",
-      "",
-      escapeCsvCell(formatMoneyCsv(grandTotalCost)),
-      escapeCsvCell(formatMoneyCsv(grandTotalSale)),
-    ];
+    const totalDiff = totalUnits - totalPrevUnits;
+    const summaryRow = hasPreviousQty
+      ? [
+          "",
+          "",
+          escapeCsvCell(`TOTAIS (${inventory.items.length} SKUs)`),
+          "",
+          escapeCsvCell(totalPrevUnits),
+          escapeCsvCell(totalUnits),
+          escapeCsvCell(totalDiff > 0 ? `+${totalDiff}` : totalDiff),
+          "",
+          "",
+          escapeCsvCell(formatMoneyCsv(grandTotalCost)),
+          escapeCsvCell(formatMoneyCsv(grandTotalSale)),
+        ]
+      : [
+          "",
+          "",
+          escapeCsvCell(`TOTAIS (${inventory.items.length} SKUs)`),
+          "",
+          escapeCsvCell(totalUnits),
+          "",
+          "",
+          escapeCsvCell(formatMoneyCsv(grandTotalCost)),
+          escapeCsvCell(formatMoneyCsv(grandTotalSale)),
+        ];
 
     const csvLines = [
       header.join(";"),
@@ -112,7 +169,6 @@ export async function GET(_request: Request, context: RouteContext) {
       summaryRow.join(";"),
     ];
 
-    // UTF-8 BOM + separador ';' para abrir direto em colunas no Excel pt-BR
     const csvContent = "\uFEFF" + csvLines.join("\r\n");
     const filename = `${slugifyFilename(inventory.name)}.csv`;
 

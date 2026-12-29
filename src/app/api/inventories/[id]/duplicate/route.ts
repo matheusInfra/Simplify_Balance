@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { inventoryDuplicateSchema } from "@/lib/validations";
 import { handleApiError } from "@/lib/api-utils";
+import { buildDuplicatedItems } from "@/lib/inventory-calculations";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -9,7 +10,8 @@ interface RouteContext {
 
 /**
  * Duplica um inventário criando uma nova sessão OPEN com os mesmos produtos,
- * quantidades zeradas e snapshot atualizado dos preços atuais do catálogo.
+ * quantidades zeradas (`quantity: 0`), `previousQty` preservando a quantidade anterior
+ * e snapshot atualizado dos preços atuais do catálogo.
  */
 export async function POST(request: Request, context: RouteContext) {
   try {
@@ -51,12 +53,7 @@ export async function POST(request: Request, context: RouteContext) {
         name: newName,
         status: "OPEN",
         items: {
-          create: source.items.map((item) => ({
-            productId: item.productId,
-            quantity: 0,
-            unitCost: item.product.costPrice,
-            unitSale: item.product.salePrice,
-          })),
+          create: buildDuplicatedItems(source.items),
         },
       },
       include: {
