@@ -14,7 +14,7 @@ export async function GET(_request: Request, context: RouteContext) {
       where: { id },
       include: {
         _count: {
-          select: { items: true },
+          select: { products: true },
         },
       },
     });
@@ -43,13 +43,10 @@ export async function PATCH(request: Request, context: RouteContext) {
       data: {
         ...(parsed.name !== undefined ? { name: parsed.name } : {}),
         ...(parsed.color !== undefined ? { color: parsed.color } : {}),
-        ...(parsed.description !== undefined
-          ? { description: parsed.description }
-          : {}),
       },
       include: {
         _count: {
-          select: { items: true },
+          select: { products: true },
         },
       },
     });
@@ -63,11 +60,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
     const { id } = await context.params;
-
-    await prisma.category.delete({
-      where: { id },
-    });
-
+    await prisma.category.delete({ where: { id } });
     return NextResponse.json({ deleted: true });
   } catch (error) {
     return handleApiError(error);

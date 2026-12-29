@@ -1,46 +1,49 @@
+export type InventoryStatus = "OPEN" | "CLOSED";
+export type ScannerMode = "continuous" | "quantity";
+
 export interface CategoryDTO {
   id: string;
   name: string;
   color: string;
-  description: string | null;
   createdAt: string;
-  updatedAt: string;
   _count?: {
-    items: number;
+    products: number;
   };
 }
 
-export interface CountHistoryDTO {
-  id: string;
-  itemId: string;
-  previousQuantity: number;
-  newQuantity: number;
-  delta: number;
-  reason: string | null;
-  createdAt: string;
-  item?: {
-    id: string;
-    name: string;
-    ean: string | null;
-    unit: string;
-  };
-}
-
-export interface ItemDTO {
+export interface ProductDTO {
   id: string;
   name: string;
   ean: string | null;
-  quantity: number;
-  minQuantity: number;
-  unit: string;
-  notes: string | null;
   categoryId: string | null;
   category: {
     id: string;
     name: string;
     color: string;
   } | null;
-  history?: CountHistoryDTO[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface InventoryItemDTO {
+  id: string;
+  inventoryId: string;
+  productId: string;
+  quantity: number;
+  updatedAt: string;
+  product: ProductDTO;
+}
+
+export interface InventorySummaryDTO {
+  id: string;
+  name: string;
+  status: InventoryStatus;
+  createdAt: string;
+  closedAt: string | null;
+  totalItems: number;
+  totalUnits: number;
+}
+
+export interface InventoryDetailDTO extends InventorySummaryDTO {
+  items: InventoryItemDTO[];
 }

@@ -10,42 +10,48 @@ datasource db {
 }
 
 model Category {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  color       String   @default("#2563eb")
-  description String?
-  items       Item[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String    @id @default(cuid())
+  name      String    @unique
+  color     String    @default("#2563eb")
+  createdAt DateTime  @default(now())
+  products  Product[]
 }
 
-model Item {
-  id          String         @id @default(cuid())
-  name        String
-  ean         String?        @unique
-  quantity    Int            @default(0)
-  minQuantity Int            @default(0)
-  unit        String         @default("un")
-  notes       String?
-  categoryId  String?
-  category    Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  history     CountHistory[]
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+model Product {
+  id             String          @id @default(cuid())
+  name           String
+  ean            String?         @unique
+  categoryId     String?
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  inventoryItems InventoryItem[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@index([categoryId])
   @@index([name])
 }
 
-model CountHistory {
-  id               String   @id @default(cuid())
-  itemId           String
-  item             Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  previousQuantity Int
-  newQuantity      Int
-  delta            Int
-  reason           String?
-  createdAt        DateTime @default(now())
+model Inventory {
+  id        String          @id @default(cuid())
+  name      String
+  status    String          @default("OPEN") // "OPEN" | "CLOSED"
+  createdAt DateTime        @default(now())
+  closedAt  DateTime?
+  items     InventoryItem[]
 
-  @@index([itemId, createdAt])
+  @@index([status, createdAt])
+}
+
+model InventoryItem {
+  id          String    @id @default(cuid())
+  inventoryId String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity    Int
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([inventoryId, productId])
+  @@index([inventoryId])
+  @@index([productId])
 }

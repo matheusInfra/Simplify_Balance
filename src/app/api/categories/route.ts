@@ -9,7 +9,7 @@ export async function GET() {
       orderBy: { name: "asc" },
       include: {
         _count: {
-          select: { items: true },
+          select: { products: true },
         },
       },
     });
@@ -29,11 +29,10 @@ export async function POST(request: Request) {
       data: {
         name: parsed.name,
         color: parsed.color,
-        description: parsed.description ?? null,
       },
       include: {
         _count: {
-          select: { items: true },
+          select: { products: true },
         },
       },
     });

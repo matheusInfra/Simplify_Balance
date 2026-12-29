@@ -3,39 +3,33 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ScanBarcode, Package, Tags, Boxes } from "lucide-react";
+import { ClipboardList, BookOpen, Boxes } from "lucide-react";
 
 const navItems = [
   {
     href: "/",
-    label: "Contagem",
-    fullLabel: "Contagem Rápida",
-    icon: ScanBarcode,
+    label: "Inventários",
+    fullLabel: "Meus Inventários",
+    icon: ClipboardList,
+    match: (pathname: string) =>
+      pathname === "/" || pathname.startsWith("/inventories"),
   },
   {
-    href: "/items",
-    label: "Itens",
-    fullLabel: "Itens & Estoque",
-    icon: Package,
-  },
-  {
-    href: "/categories",
-    label: "Categorias",
-    fullLabel: "Categorias",
-    icon: Tags,
+    href: "/catalog",
+    label: "Catálogo",
+    fullLabel: "Catálogo Base",
+    icon: BookOpen,
+    match: (pathname: string) => pathname.startsWith("/catalog"),
   },
 ];
 
 export function Navbar() {
   const pathname = usePathname();
 
-  const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
-
   return (
     <>
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md md:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-md md:hidden">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
             <Boxes className="h-4.5 w-4.5" />
@@ -45,13 +39,10 @@ export function Navbar() {
               Inventário Simples
             </span>
             <span className="block text-[10px] font-medium text-slate-500">
-              Contagem rápida de estoque
+              Sessões de balanço rápido
             </span>
           </div>
         </Link>
-        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 border border-emerald-200/80">
-          Pronto
-        </span>
       </header>
 
       {/* Desktop Left Sidebar */}
@@ -65,7 +56,7 @@ export function Navbar() {
               Inventário Simples
             </span>
             <span className="block text-xs text-slate-500">
-              Estoque sem burocracia
+              Balanços sem burocracia
             </span>
           </div>
         </div>
@@ -73,7 +64,7 @@ export function Navbar() {
         <nav className="flex-1 space-y-1 p-3" aria-label="Navegação principal">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = isActive(item.href);
+            const active = item.match(pathname);
 
             return (
               <Link
@@ -97,27 +88,27 @@ export function Navbar() {
         </nav>
 
         <div className="border-t border-slate-100 p-4">
-          <div className="rounded-xl bg-slate-50 p-3 border border-slate-200/70">
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3">
             <p className="text-xs font-semibold text-slate-700">
-              Leitor USB / Bluetooth
+              Fluxo sem atrito
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-              Na tela de Contagem, bipar o código EAN preenche e busca o item
-              automaticamente.
+              Abra uma sessão de inventário, bipe os códigos EAN e exporte o CSV
+              ao finalizar.
             </p>
           </div>
         </div>
       </aside>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation (Thumb Zone) */}
       <nav
         aria-label="Navegação móvel"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-md pb-safe md:hidden"
       >
-        <div className="grid grid-cols-3 gap-1 px-2 pt-1.5">
+        <div className="grid grid-cols-2 gap-1 px-3 pt-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = isActive(item.href);
+            const active = item.match(pathname);
 
             return (
               <Link
@@ -128,7 +119,7 @@ export function Navbar() {
                 }`}
               >
                 <span
-                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                  className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
                     active ? "bg-blue-50" : "bg-transparent"
                   }`}
                 >
