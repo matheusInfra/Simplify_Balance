@@ -1,0 +1,48 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+import { Navbar } from "@/components/Navbar";
+import { ToastProvider } from "@/components/ui/Toast";
+
+export const metadata: Metadata = {
+  title: "Inventário Simples",
+  description:
+    "Contagem rápida e organização de estoque via EAN ou busca manual, sem burocracia.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Inventário",
+  },
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  themeColor: "#2563eb",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="pt-BR">
+      <body className="min-h-dvh bg-slate-50 font-sans text-slate-900 antialiased">
+        <ToastProvider>
+          <div className="min-h-dvh md:pl-64">
+            <Navbar />
+            <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-24 md:px-8 md:py-8">
+              {children}
+            </main>
+          </div>
+        </ToastProvider>
+      </body>
+    </html>
+  );
+}

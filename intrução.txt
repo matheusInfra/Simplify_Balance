@@ -1,0 +1,38 @@
+Atue como um Engenheiro de Software Sênior Full-Stack. Vamos construir um aplicativo web responsivo (mobile-first / PWA) de **Inventário Simples**, focado em velocidade e zero burocracia.
+
+### 1. A Ideia do App
+Um sistema enxuto para contar e organizar estoque sem a complexidade de um ERP (sem notas fiscais, centros de custo, fornecedores ou cadastros extensos).
+O fluxo principal será:
+- Contagem rápida via leitura de código de barras (EAN) ou busca manual.
+- Separação simples de itens por categorias.
+- Telas CRUD diretas para consultar, criar, editar e ajustar quantidades.
+- Histórico leve de alterações de quantidade.
+
+### 2. Stack Tecnológica Inicial
+- **Framework:** Next.js (App Router) com TypeScript.
+- **Estilização:** Tailwind CSS + Lucide React (ícones).
+- **Banco de Dados & ORM:** Prisma ORM com SQLite inicialmente (para rodar local sem atrito, mas mantendo o schema compatível para migrar facilmente para PostgreSQL/Docker depois).
+- **Validação:** Zod.
+
+### 3. Estrutura de Pastas Desejada
+Organize o projeto seguindo esta estrutura base:
+```text
+├── prisma/
+│   ├── schema.prisma        # Modelos: Category, Item, CountHistory
+│   └── seed.ts              # Dados iniciais de exemplo para testes
+├── src/
+│   ├── app/
+│   │   ├── api/             # Route Handlers (REST API)
+│   │   │   ├── categories/
+│   │   │   ├── items/
+│   │   │   └── items/ean/[code]/
+│   │   ├── categories/      # Tela CRUD de Categorias
+│   │   ├── items/           # Tela CRUD e consulta de Itens
+│   │   ├── layout.tsx       # Layout base com navegação mobile-first
+│   │   └── page.tsx         # Home: Contagem Rápida / Scanner
+│   ├── components/
+│   │   ├── ui/              # Componentes reutilizáveis (botões, inputs, modais)
+│   │   ├── Navbar.tsx       # Navegação inferior (mobile) e lateral/topo (desktop)
+│   │   └── Scanner.tsx      # (Será implementado na Fase 2)
+│   └── lib/
+│       └── prisma.ts        # Instância singleton do Prisma Client

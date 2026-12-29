@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// SQLite para rodar local sem atrito.
+// Para migrar para PostgreSQL depois, altere apenas provider = "postgresql" e DATABASE_URL no .env.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  color       String   @default("#2563eb")
+  description String?
+  items       Item[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Item {
+  id          String         @id @default(cuid())
+  name        String
+  ean         String?        @unique
+  quantity    Int            @default(0)
+  minQuantity Int            @default(0)
+  unit        String         @default("un")
+  notes       String?
+  categoryId  String?
+  category    Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  history     CountHistory[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([categoryId])
+  @@index([name])
+}
+
+model CountHistory {
+  id               String   @id @default(cuid())
+  itemId           String
+  item             Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  previousQuantity Int
+  newQuantity      Int
+  delta            Int
+  reason           String?
+  createdAt        DateTime @default(now())
+
+  @@index([itemId, createdAt])
+}
