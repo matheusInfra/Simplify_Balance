@@ -14,14 +14,20 @@ function escapeCsvCell(value: string | number | null | undefined): string {
   return str;
 }
 
+function formatMoneyCsv(value: number): string {
+  return (Math.round(value * 100) / 100).toFixed(2).replace(".", ",");
+}
+
 function slugifyFilename(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60) || "inventario";
+  return (
+    name
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "inventario"
+  );
 }
 
 export async function GET(_request: Request, context: RouteContext) {
@@ -52,40 +58,61 @@ export async function GET(_request: Request, context: RouteContext) {
     }
 
     const header = [
-      "Produto",
+      "Codigo Interno",
       "EAN",
+      "Produto",
       "Categoria",
       "Quantidade",
-      "Atualizado em",
+      "Valor Custo Unit.",
+      "Valor Venda Unit.",
+      "Total Custo",
+      "Total Venda",
     ];
 
-    const rows = inventory.items.map((item) => [
-      escapeCsvCell(item.product.name),
-      escapeCsvCell(item.product.ean ?? ""),
-      escapeCsvCell(item.product.category?.name ?? "Sem categoria"),
-      escapeCsvCell(item.quantity),
-      escapeCsvCell(
-        new Intl.DateTimeFormat("pt-BR", {
-          dateStyle: "short",
-          timeStyle: "short",
-        }).format(item.updatedAt)
-      ),
-    ]);
+    let totalUnits = 0;
+    let grandTotalCost = 0;
+    let grandTotalSale = 0;
 
-    const totalUnits = inventory.items.reduce(
-      (sum, item) => sum + item.quantity,
-      0
-    );
+    const rows = inventory.items.map((item) => {
+      const lineCost = item.quantity * item.unitCost;
+      const lineSale = item.quantity * item.unitSale;
+      totalUnits += item.quantity;
+      grandTotalCost += lineCost;
+      grandTotalSale += lineSale;
+
+      return [
+        escapeCsvCell(item.product.internalCode ?? ""),
+        escapeCsvCell(item.product.ean ?? ""),
+        escapeCsvCell(item.product.name),
+        escapeCsvCell(item.product.category?.name ?? "Sem categoria"),
+        escapeCsvCell(item.quantity),
+        escapeCsvCell(formatMoneyCsv(item.unitCost)),
+        escapeCsvCell(formatMoneyCsv(item.unitSale)),
+        escapeCsvCell(formatMoneyCsv(lineCost)),
+        escapeCsvCell(formatMoneyCsv(lineSale)),
+      ];
+    });
+
+    const summaryRow = [
+      "",
+      "",
+      escapeCsvCell(`TOTAIS (${inventory.items.length} SKUs)`),
+      "",
+      escapeCsvCell(totalUnits),
+      "",
+      "",
+      escapeCsvCell(formatMoneyCsv(grandTotalCost)),
+      escapeCsvCell(formatMoneyCsv(grandTotalSale)),
+    ];
 
     const csvLines = [
-      header.join(","),
-      ...rows.map((r) => r.join(",")),
+      header.join(";"),
+      ...rows.map((r) => r.join(";")),
       "",
-      `Total de itens distintos,,,${inventory.items.length},`,
-      `Total de unidades contadas,,,${totalUnits},`,
+      summaryRow.join(";"),
     ];
 
-    // UTF-8 BOM para abrir corretamente com acentos no Excel
+    // UTF-8 BOM + separador ';' para abrir direto em colunas no Excel pt-BR
     const csvContent = "\uFEFF" + csvLines.join("\r\n");
     const filename = `${slugifyFilename(inventory.name)}.csv`;
 

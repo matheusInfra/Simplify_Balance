@@ -1,7 +1,7 @@
 {
-  "name": "Inventário Simples",
-  "short_name": "Inventário",
-  "description": "Contagem rápida de estoque por EAN ou busca manual, sem burocracia.",
+  "name": "Simplify Balance",
+  "short_name": "Simplify Balance",
+  "description": "Sessões rápidas de inventário, scanner EAN e dashboard financeiro de estoque.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",

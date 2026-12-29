@@ -4,14 +4,14 @@ import { Navbar } from "@/components/Navbar";
 import { ToastProvider } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
-  title: "Inventário Simples",
+  title: "Simplify Balance",
   description:
-    "Contagem rápida e organização de estoque via EAN ou busca manual, sem burocracia.",
+    "Sessões de inventário rápidas, scanner de código de barras e dashboard de balanços sem burocracia.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Inventário",
+    title: "Simplify Balance",
   },
   icons: {
     icon: "/icon.svg",

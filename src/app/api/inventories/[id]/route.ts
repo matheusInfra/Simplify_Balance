@@ -40,11 +40,27 @@ export async function GET(_request: Request, context: RouteContext) {
       (sum, item) => sum + item.quantity,
       0
     );
+    const totalCost =
+      Math.round(
+        inventory.items.reduce(
+          (sum, item) => sum + item.quantity * item.unitCost,
+          0
+        ) * 100
+      ) / 100;
+    const totalSale =
+      Math.round(
+        inventory.items.reduce(
+          (sum, item) => sum + item.quantity * item.unitSale,
+          0
+        ) * 100
+      ) / 100;
 
     return NextResponse.json({
       ...inventory,
       totalItems,
       totalUnits,
+      totalCost,
+      totalSale,
     });
   } catch (error) {
     return handleApiError(error);

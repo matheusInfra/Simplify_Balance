@@ -9,7 +9,7 @@ export async function GET() {
       orderBy: [{ status: "desc" }, { createdAt: "desc" }],
       include: {
         items: {
-          select: { quantity: true },
+          select: { quantity: true, unitCost: true, unitSale: true },
         },
       },
     });
@@ -17,6 +17,21 @@ export async function GET() {
     const formatted = inventories.map((inv) => {
       const totalItems = inv.items.length;
       const totalUnits = inv.items.reduce((sum, item) => sum + item.quantity, 0);
+      const totalCost =
+        Math.round(
+          inv.items.reduce(
+            (sum, item) => sum + item.quantity * item.unitCost,
+            0
+          ) * 100
+        ) / 100;
+      const totalSale =
+        Math.round(
+          inv.items.reduce(
+            (sum, item) => sum + item.quantity * item.unitSale,
+            0
+          ) * 100
+        ) / 100;
+
       return {
         id: inv.id,
         name: inv.name,
@@ -25,10 +40,11 @@ export async function GET() {
         closedAt: inv.closedAt,
         totalItems,
         totalUnits,
+        totalCost,
+        totalSale,
       };
     });
 
-    // Guarantee OPEN always comes before CLOSED, newest first within each group
     formatted.sort((a, b) => {
       if (a.status !== b.status) {
         return a.status === "OPEN" ? -1 : 1;
@@ -59,6 +75,8 @@ export async function POST(request: Request) {
         ...inventory,
         totalItems: 0,
         totalUnits: 0,
+        totalCost: 0,
+        totalSale: 0,
       },
       { status: 201 }
     );

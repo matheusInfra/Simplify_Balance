@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, BookOpen, Boxes } from "lucide-react";
+import { ClipboardList, BarChart3, BookOpen, Boxes } from "lucide-react";
 
 const navItems = [
   {
@@ -13,6 +13,13 @@ const navItems = [
     icon: ClipboardList,
     match: (pathname: string) =>
       pathname === "/" || pathname.startsWith("/inventories"),
+  },
+  {
+    href: "/dashboard",
+    label: "Dashboard",
+    fullLabel: "Dashboard",
+    icon: BarChart3,
+    match: (pathname: string) => pathname.startsWith("/dashboard"),
   },
   {
     href: "/catalog",
@@ -36,10 +43,10 @@ export function Navbar() {
           </div>
           <div className="leading-tight">
             <span className="block text-sm font-bold tracking-tight text-slate-900">
-              Inventário Simples
+              Simplify Balance
             </span>
             <span className="block text-[10px] font-medium text-slate-500">
-              Sessões de balanço rápido
+              Inventário rápido e direto
             </span>
           </div>
         </Link>
@@ -53,7 +60,7 @@ export function Navbar() {
           </div>
           <div className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-bold tracking-tight text-slate-900">
-              Inventário Simples
+              Simplify Balance
             </span>
             <span className="block text-xs text-slate-500">
               Balanços sem burocracia
@@ -90,22 +97,22 @@ export function Navbar() {
         <div className="border-t border-slate-100 p-4">
           <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3">
             <p className="text-xs font-semibold text-slate-700">
-              Fluxo sem atrito
+              Contagem sem atrito
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-              Abra uma sessão de inventário, bipe os códigos EAN e exporte o CSV
-              ao finalizar.
+              Use câmera ou leitor USB/Bluetooth, acompanhe o patrimônio no
+              Dashboard e exporte em CSV.
             </p>
           </div>
         </div>
       </aside>
 
-      {/* Mobile Bottom Navigation (Thumb Zone) */}
+      {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navegação móvel"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-md pb-safe md:hidden"
       >
-        <div className="grid grid-cols-2 gap-1 px-3 pt-1.5">
+        <div className="grid grid-cols-3 gap-1 px-2 pt-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = item.match(pathname);
@@ -119,7 +126,7 @@ export function Navbar() {
                 }`}
               >
                 <span
-                  className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
                     active ? "bg-blue-50" : "bg-transparent"
                   }`}
                 >

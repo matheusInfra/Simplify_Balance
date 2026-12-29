@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { productUpdateSchema } from "@/lib/validations";
 import { handleApiError } from "@/lib/api-utils";
+import { generateNextInternalCode } from "@/lib/internal-code";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -38,21 +39,47 @@ export async function PATCH(request: Request, context: RouteContext) {
     const body = await request.json();
     const parsed = productUpdateSchema.parse(body);
 
-    const product = await prisma.product.update({
-      where: { id },
-      data: {
-        ...(parsed.name !== undefined ? { name: parsed.name } : {}),
-        ...(parsed.ean !== undefined ? { ean: parsed.ean } : {}),
-        ...(parsed.categoryId !== undefined
-          ? { categoryId: parsed.categoryId }
-          : {}),
-      },
-      include: {
-        category: {
-          select: { id: true, name: true, color: true },
+    const product = await prisma.$transaction(async (tx) => {
+      const existing = await tx.product.findUnique({ where: { id } });
+      if (!existing) return null;
+
+      const nextEan = parsed.ean !== undefined ? parsed.ean : existing.ean;
+      let nextInternalCode = existing.internalCode;
+
+      if (!nextEan && !nextInternalCode) {
+        nextInternalCode = await generateNextInternalCode(tx);
+      }
+
+      return tx.product.update({
+        where: { id },
+        data: {
+          ...(parsed.name !== undefined ? { name: parsed.name } : {}),
+          ...(parsed.ean !== undefined ? { ean: parsed.ean } : {}),
+          internalCode: nextInternalCode,
+          ...(parsed.costPrice !== undefined
+            ? { costPrice: parsed.costPrice }
+            : {}),
+          ...(parsed.salePrice !== undefined
+            ? { salePrice: parsed.salePrice }
+            : {}),
+          ...(parsed.categoryId !== undefined
+            ? { categoryId: parsed.categoryId }
+            : {}),
         },
-      },
+        include: {
+          category: {
+            select: { id: true, name: true, color: true },
+          },
+        },
+      });
     });
+
+    if (!product) {
+      return NextResponse.json(
+        { error: "Produto não encontrado." },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json(product);
   } catch (error) {

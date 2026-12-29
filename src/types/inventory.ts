@@ -15,6 +15,9 @@ export interface ProductDTO {
   id: string;
   name: string;
   ean: string | null;
+  internalCode: string | null;
+  costPrice: number;
+  salePrice: number;
   categoryId: string | null;
   category: {
     id: string;
@@ -30,6 +33,8 @@ export interface InventoryItemDTO {
   inventoryId: string;
   productId: string;
   quantity: number;
+  unitCost: number;
+  unitSale: number;
   updatedAt: string;
   product: ProductDTO;
 }
@@ -42,8 +47,70 @@ export interface InventorySummaryDTO {
   closedAt: string | null;
   totalItems: number;
   totalUnits: number;
+  totalCost: number;
+  totalSale: number;
 }
 
 export interface InventoryDetailDTO extends InventorySummaryDTO {
   items: InventoryItemDTO[];
+}
+
+export interface CsvImportSummaryDTO {
+  created: number;
+  updated: number;
+  categoriesCreated: number;
+  skipped: number;
+  errors: string[];
+}
+
+export interface CategoryDistributionDTO {
+  id: string;
+  name: string;
+  color: string;
+  skus: number;
+  units: number;
+  percentage: number;
+  totalCost: number;
+  totalSale: number;
+}
+
+export interface BalanceTimelineEntryDTO {
+  id: string;
+  name: string;
+  date: string;
+  totalItems: number;
+  totalUnits: number;
+  totalCost: number;
+  totalSale: number;
+  estimatedProfit: number;
+  previous: {
+    id: string;
+    name: string;
+    totalUnits: number;
+    totalCost: number;
+    totalSale: number;
+    unitsDelta: number;
+    unitsDeltaPct: number | null;
+    costDelta: number;
+    costDeltaPct: number | null;
+  } | null;
+}
+
+export interface DashboardDataDTO {
+  inventories: InventorySummaryDTO[];
+  selectedInventory: {
+    id: string;
+    name: string;
+    status: InventoryStatus;
+    createdAt: string;
+    closedAt: string | null;
+    totalItems: number;
+    totalUnits: number;
+    totalCost: number;
+    totalSale: number;
+    estimatedProfit: number;
+    marginPct: number | null;
+    categoryBreakdown: CategoryDistributionDTO[];
+  } | null;
+  closedTimeline: BalanceTimelineEntryDTO[];
 }

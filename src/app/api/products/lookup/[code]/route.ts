@@ -7,7 +7,7 @@ interface RouteContext {
 }
 
 /**
- * Busca exata por EAN ou ID do produto no Catálogo Base.
+ * Busca exata por EAN, Código Interno (INT-XXXX) ou ID do produto no Catálogo Base.
  */
 export async function GET(_request: Request, context: RouteContext) {
   try {
@@ -21,9 +21,16 @@ export async function GET(_request: Request, context: RouteContext) {
       );
     }
 
+    const upperCode = cleanCode.toUpperCase();
+
     const product = await prisma.product.findFirst({
       where: {
-        OR: [{ ean: cleanCode }, { id: cleanCode }],
+        OR: [
+          { ean: cleanCode },
+          { internalCode: upperCode },
+          { internalCode: cleanCode },
+          { id: cleanCode },
+        ],
       },
       include: {
         category: {

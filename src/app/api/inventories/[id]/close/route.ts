@@ -10,12 +10,7 @@ export async function POST(_request: Request, context: RouteContext) {
   try {
     const { id } = await context.params;
 
-    const existing = await prisma.inventory.findUnique({
-      where: { id },
-      include: {
-        items: { select: { quantity: true } },
-      },
-    });
+    const existing = await prisma.inventory.findUnique({ where: { id } });
 
     if (!existing) {
       return NextResponse.json(
@@ -53,10 +48,27 @@ export async function POST(_request: Request, context: RouteContext) {
       },
     });
 
+    const totalCost =
+      Math.round(
+        updated.items.reduce(
+          (sum, item) => sum + item.quantity * item.unitCost,
+          0
+        ) * 100
+      ) / 100;
+    const totalSale =
+      Math.round(
+        updated.items.reduce(
+          (sum, item) => sum + item.quantity * item.unitSale,
+          0
+        ) * 100
+      ) / 100;
+
     return NextResponse.json({
       ...updated,
       totalItems: updated.items.length,
       totalUnits: updated.items.reduce((sum, item) => sum + item.quantity, 0),
+      totalCost,
+      totalSale,
     });
   } catch (error) {
     return handleApiError(error);

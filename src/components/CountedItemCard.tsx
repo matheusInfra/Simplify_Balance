@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Badge } from "@/components/ui/Badge";
+import { formatBRL } from "@/lib/currency";
 import type { InventoryItemDTO } from "@/types/inventory";
 
 interface CountedItemCardProps {
@@ -18,6 +19,7 @@ export function CountedItemCard({
   onSelect,
 }: CountedItemCardProps) {
   const { product } = item;
+  const lineCost = item.quantity * item.unitCost;
 
   const content = (
     <div
@@ -45,9 +47,19 @@ export function CountedItemCard({
             </Badge>
           )}
 
-          {product.ean && (
+          {product.ean ? (
             <span className="font-mono text-[11px] text-slate-400">
               {product.ean}
+            </span>
+          ) : product.internalCode ? (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500">
+              {product.internalCode}
+            </span>
+          ) : null}
+
+          {lineCost > 0 && (
+            <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+              • {formatBRL(lineCost)}
             </span>
           )}
         </div>
@@ -56,7 +68,11 @@ export function CountedItemCard({
       <div className="flex flex-col items-end shrink-0 pl-2">
         <span
           className={`text-2xl font-extrabold leading-none tabular-nums ${
-            highlighted ? "text-emerald-700" : "text-slate-900"
+            highlighted
+              ? "text-emerald-700"
+              : item.quantity === 0
+                ? "text-slate-400"
+                : "text-slate-900"
           }`}
         >
           {item.quantity}

@@ -7,6 +7,7 @@ import {
   PackagePlus,
   ScanBarcode,
   Search,
+  Usb,
   X,
   Zap,
 } from "lucide-react";
@@ -18,6 +19,9 @@ import type { ProductDTO, ScannerMode } from "@/types/inventory";
 interface OmniboxSearchProps {
   scannerMode: ScannerMode;
   onScannerModeChange: (mode: ScannerMode) => void;
+  externalScannerMode: boolean;
+  onExternalScannerModeChange: (enabled: boolean) => void;
+  focusLockPaused?: boolean;
   countedByProductId: Map<string, number>;
   onSelectProduct: (product: ProductDTO) => void;
   onSubmitCode: (code: string) => Promise<void>;
@@ -26,12 +30,16 @@ interface OmniboxSearchProps {
 }
 
 /**
- * Omnibox: campo único no topo para buscar por EAN, ID ou Nome,
- * acompanhado do botão de Câmera e alternador de Modo Contínuo (+1) vs Quantidade.
+ * Omnibox: campo único no topo para buscar por EAN, Código Interno (INT-XXXX) ou Nome,
+ * acompanhado do botão de Câmera, alternador Contínuo (+1)/Quantidade e
+ * Modo Leitor Externo (USB/Bluetooth) com foco travado automático.
  */
 export function OmniboxSearch({
   scannerMode,
   onScannerModeChange,
+  externalScannerMode,
+  onExternalScannerModeChange,
+  focusLockPaused = false,
   countedByProductId,
   onSelectProduct,
   onSubmitCode,
@@ -42,6 +50,12 @@ export function OmniboxSearch({
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<ProductDTO[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Mantém o foco automático no campo quando o Modo Leitor Externo está ativo
+  useEffect(() => {
+    if (!externalScannerMode || focusLockPaused) return;
+    inputRef.current?.focus();
+  }, [externalScannerMode, focusLockPaused]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -78,20 +92,47 @@ export function OmniboxSearch({
     setSuggestions([]);
     setQuery("");
     await onSubmitCode(trimmed);
-    inputRef.current?.focus();
+    if (!focusLockPaused) {
+      inputRef.current?.focus();
+    }
+  }
+
+  function handleBlur() {
+    if (externalScannerMode && !focusLockPaused) {
+      setTimeout(() => {
+        if (document.activeElement?.tagName === "BODY") {
+          inputRef.current?.focus();
+        }
+      }, 120);
+    }
   }
 
   return (
-    <section className="space-y-2.5 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:p-4">
+    <section
+      className={`space-y-2.5 rounded-2xl border bg-white p-3.5 shadow-xs sm:p-4 transition-colors ${
+        externalScannerMode
+          ? "border-blue-300 ring-2 ring-blue-500/15"
+          : "border-slate-200/90"
+      }`}
+    >
       <form onSubmit={handleSubmit} className="flex gap-2">
         <div className="relative flex-1">
-          <ScanBarcode className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+          <ScanBarcode
+            className={`pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 ${
+              externalScannerMode ? "text-blue-600" : "text-slate-400"
+            }`}
+          />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Bipe EAN, ID ou busque pelo nome..."
+            onBlur={handleBlur}
+            placeholder={
+              externalScannerMode
+                ? "Leitor USB/Bluetooth ativo — bipe agora..."
+                : "Bipe EAN, INT-0001 ou busque pelo nome..."
+            }
             autoFocus
             className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-11 pr-9 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
@@ -124,8 +165,8 @@ export function OmniboxSearch({
         </Button>
       </form>
 
-      {/* Alternador Modo Contínuo (+1) vs Modo Quantidade */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Alternadores: Modo Contínuo/Quantidade + Modo Leitor Externo */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-xl bg-slate-100 p-1">
           <button
             type="button"
@@ -153,11 +194,33 @@ export function OmniboxSearch({
           </button>
         </div>
 
-        <span className="hidden text-[11px] text-slate-400 sm:inline">
-          {scannerMode === "continuous"
-            ? "Cada bip soma +1 automaticamente"
-            : "Cada bip abre o teclado numérico"}
-        </span>
+        <button
+          type="button"
+          onClick={() => {
+            const next = !externalScannerMode;
+            onExternalScannerModeChange(next);
+            if (next) {
+              setTimeout(() => inputRef.current?.focus(), 20);
+            }
+          }}
+          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            externalScannerMode
+              ? "border-blue-300 bg-blue-50 text-blue-700"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          <Usb className="h-3.5 w-3.5" />
+          <span>Leitor Externo</span>
+          <span
+            className={`rounded px-1 py-0.5 text-[10px] font-bold uppercase ${
+              externalScannerMode
+                ? "bg-blue-600 text-white"
+                : "bg-slate-200 text-slate-600"
+            }`}
+          >
+            {externalScannerMode ? "ON" : "OFF"}
+          </span>
+        </button>
       </div>
 
       {/* Sugestões em tempo real */}
@@ -198,6 +261,11 @@ export function OmniboxSearch({
                       {prod.ean && (
                         <span className="font-mono text-[11px] text-slate-400">
                           {prod.ean}
+                        </span>
+                      )}
+                      {prod.internalCode && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                          {prod.internalCode}
                         </span>
                       )}
                     </div>

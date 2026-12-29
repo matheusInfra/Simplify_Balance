@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { InventoryCard } from "@/components/InventoryCard";
 import { NewInventoryModal } from "@/components/NewInventoryModal";
-import { inventoryApi } from "@/services/inventory-api";
+import { inventoryApi, ApiError } from "@/services/inventory-api";
 import type { InventorySummaryDTO } from "@/types/inventory";
 
 export default function HomePage() {
@@ -23,6 +23,7 @@ export default function HomePage() {
   const [inventories, setInventories] = useState<InventorySummaryDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [newModalOpen, setNewModalOpen] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
 
   const loadInventories = useCallback(async () => {
     setLoading(true);
@@ -47,6 +48,25 @@ export default function HomePage() {
     };
   }, [inventories]);
 
+  async function handleDuplicate(inv: InventorySummaryDTO) {
+    setDuplicatingId(inv.id);
+    try {
+      const created = await inventoryApi.duplicateInventory(inv.id);
+      showToast(
+        `Nova contagem criada com ${created.totalItems} produtos zerados!`,
+        "success"
+      );
+      router.push(`/inventories/${created.id}`);
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Erro ao duplicar inventário.",
+        "error"
+      );
+    } finally {
+      setDuplicatingId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Page Header + Primary CTA */}
@@ -56,7 +76,8 @@ export default function HomePage() {
             Meus Inventários
           </h1>
           <p className="text-sm text-slate-500">
-            Inicie um balanço rápido ou consulte contagens finalizadas.
+            Inicie um balanço rápido, duplique contagens mensais ou consulte
+            sessões finalizadas.
           </p>
         </div>
 
@@ -96,12 +117,10 @@ export default function HomePage() {
         <div className="space-y-7">
           {/* Em Andamento */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
-                <PlayCircle className="h-4 w-4" />
-                Em Andamento ({openInventories.length})
-              </h2>
-            </div>
+            <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
+              <PlayCircle className="h-4 w-4" />
+              Em Andamento ({openInventories.length})
+            </h2>
 
             {openInventories.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-center text-xs text-slate-500">
@@ -110,7 +129,12 @@ export default function HomePage() {
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {openInventories.map((inv) => (
-                  <InventoryCard key={inv.id} inventory={inv} />
+                  <InventoryCard
+                    key={inv.id}
+                    inventory={inv}
+                    duplicating={duplicatingId === inv.id}
+                    onDuplicate={handleDuplicate}
+                  />
                 ))}
               </div>
             )}
@@ -118,12 +142,10 @@ export default function HomePage() {
 
           {/* Finalizados */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                <Lock className="h-4 w-4" />
-                Finalizados ({closedInventories.length})
-              </h2>
-            </div>
+            <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <Lock className="h-4 w-4" />
+              Finalizados ({closedInventories.length})
+            </h2>
 
             {closedInventories.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-center text-xs text-slate-500">
@@ -132,7 +154,12 @@ export default function HomePage() {
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {closedInventories.map((inv) => (
-                  <InventoryCard key={inv.id} inventory={inv} />
+                  <InventoryCard
+                    key={inv.id}
+                    inventory={inv}
+                    duplicating={duplicatingId === inv.id}
+                    onDuplicate={handleDuplicate}
+                  />
                 ))}
               </div>
             )}

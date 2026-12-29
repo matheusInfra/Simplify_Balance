@@ -1,5 +1,7 @@
 import type {
   CategoryDTO,
+  CsvImportSummaryDTO,
+  DashboardDataDTO,
   InventoryDetailDTO,
   InventoryItemDTO,
   InventorySummaryDTO,
@@ -47,6 +49,16 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const inventoryApi = {
+  // === Dashboard ===
+  getDashboard(inventoryId?: string): Promise<DashboardDataDTO> {
+    const qs = inventoryId
+      ? `?inventoryId=${encodeURIComponent(inventoryId)}`
+      : "";
+    return requestJson<DashboardDataDTO>(`/api/dashboard${qs}`, {
+      cache: "no-store",
+    });
+  },
+
   // === Inventories ===
   listInventories(): Promise<InventorySummaryDTO[]> {
     return requestJson<InventorySummaryDTO[]>("/api/inventories", {
@@ -92,6 +104,26 @@ export const inventoryApi = {
     );
   },
 
+  reopenInventory(id: string): Promise<InventoryDetailDTO> {
+    return requestJson<InventoryDetailDTO>(
+      `/api/inventories/${encodeURIComponent(id)}/reopen`,
+      { method: "POST" }
+    );
+  },
+
+  duplicateInventory(
+    id: string,
+    name?: string
+  ): Promise<InventorySummaryDTO> {
+    return requestJson<InventorySummaryDTO>(
+      `/api/inventories/${encodeURIComponent(id)}/duplicate`,
+      {
+        method: "POST",
+        body: JSON.stringify(name ? { name } : {}),
+      }
+    );
+  },
+
   getExportCsvUrl(id: string): string {
     return `/api/inventories/${encodeURIComponent(id)}/export`;
   },
@@ -116,6 +148,8 @@ export const inventoryApi = {
       name: string;
       ean?: string | null;
       categoryId?: string | null;
+      costPrice?: number;
+      salePrice?: number;
       quantity: number;
     }
   ): Promise<InventoryItemDTO> {
@@ -170,6 +204,8 @@ export const inventoryApi = {
     name: string;
     ean?: string | null;
     categoryId?: string | null;
+    costPrice?: number;
+    salePrice?: number;
   }): Promise<ProductDTO> {
     return requestJson<ProductDTO>("/api/products", {
       method: "POST",
@@ -183,6 +219,8 @@ export const inventoryApi = {
       name?: string;
       ean?: string | null;
       categoryId?: string | null;
+      costPrice?: number;
+      salePrice?: number;
     }
   ): Promise<ProductDTO> {
     return requestJson<ProductDTO>(`/api/products/${encodeURIComponent(id)}`, {
@@ -196,6 +234,13 @@ export const inventoryApi = {
       `/api/products/${encodeURIComponent(id)}`,
       { method: "DELETE" }
     );
+  },
+
+  importProductsCsv(csv: string): Promise<CsvImportSummaryDTO> {
+    return requestJson<CsvImportSummaryDTO>("/api/products/import", {
+      method: "POST",
+      body: JSON.stringify({ csv }),
+    });
   },
 
   // === Categories ===

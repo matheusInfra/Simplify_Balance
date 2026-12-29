@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Minus, PackagePlus, Plus } from "lucide-react";
+import { Minus, PackagePlus, Plus, TrendingUp } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
+import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { Button } from "@/components/ui/Button";
 import { inventoryApi, ApiError } from "@/services/inventory-api";
+import { calculateMargin, formatBRL } from "@/lib/currency";
 import type { CategoryDTO, InventoryItemDTO } from "@/types/inventory";
 
 interface QuickCreateProductModalProps {
@@ -19,8 +21,8 @@ interface QuickCreateProductModalProps {
 
 /**
  * Fluxo "Não Achou -> Cria na Hora":
- * Formulário mínimo (Nome, Categoria, Quantidade + EAN preenchido) que cria
- * o Produto no Catálogo Base e já adiciona à contagem atual em 1 clique.
+ * Formulário mínimo (Nome, Categoria, Quantidade + Custo/Venda opcionais + EAN preenchido)
+ * que cria o Produto no Catálogo Base e já adiciona à contagem atual em 1 clique.
  */
 export function QuickCreateProductModal({
   open,
@@ -33,6 +35,8 @@ export function QuickCreateProductModal({
   const [name, setName] = useState("");
   const [ean, setEan] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [costPrice, setCostPrice] = useState(0);
+  const [salePrice, setSalePrice] = useState(0);
   const [quantity, setQuantity] = useState("1");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,10 +44,14 @@ export function QuickCreateProductModal({
   useEffect(() => {
     if (!open) return;
     setError(null);
-    const looksLikeBarcode = /^[0-9A-Za-z\-]+$/.test(initialCode.trim());
-    setEan(looksLikeBarcode ? initialCode.trim() : "");
-    setName(looksLikeBarcode ? "" : initialCode.trim());
+    const trimmed = initialCode.trim();
+    const looksLikeBarcode =
+      /^[0-9A-Za-z\-]+$/.test(trimmed) && /\d/.test(trimmed);
+    setEan(looksLikeBarcode ? trimmed : "");
+    setName(looksLikeBarcode ? "" : trimmed);
     setCategoryId("");
+    setCostPrice(0);
+    setSalePrice(0);
     setQuantity("1");
   }, [open, initialCode]);
 
@@ -65,6 +73,8 @@ export function QuickCreateProductModal({
         name: name.trim(),
         ean: ean.trim() || null,
         categoryId: categoryId || null,
+        costPrice,
+        salePrice,
         quantity: Math.max(1, Number.parseInt(quantity, 10) || 1),
       });
       onCreated(created);
@@ -79,6 +89,8 @@ export function QuickCreateProductModal({
       setSaving(false);
     }
   }
+
+  const margin = calculateMargin(costPrice, salePrice);
 
   return (
     <Modal
@@ -99,7 +111,7 @@ export function QuickCreateProductModal({
           label="Código EAN (opcional)"
           value={ean}
           onChange={(e) => setEan(e.target.value)}
-          placeholder="Ex: 7894900530001"
+          placeholder="Vazio gera código interno INT-XXXX"
           className="font-mono"
           inputMode="numeric"
         />
@@ -134,6 +146,37 @@ export function QuickCreateProductModal({
             ))}
           </select>
         </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <CurrencyInput
+            label="Custo unit. (opcional)"
+            value={costPrice}
+            onChange={setCostPrice}
+          />
+          <CurrencyInput
+            label="Venda unit. (opcional)"
+            value={salePrice}
+            onChange={setSalePrice}
+          />
+        </div>
+
+        {margin && (
+          <div
+            className={`flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-medium border ${
+              margin.profit >= 0
+                ? "border-emerald-200 bg-emerald-50/70 text-emerald-800"
+                : "border-rose-200 bg-rose-50/70 text-rose-800"
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <TrendingUp className="h-3.5 w-3.5" />
+              Margem estimada
+            </span>
+            <span className="font-bold tabular-nums">
+              {formatBRL(margin.profit)} ({margin.marginPct.toFixed(1)}%)
+            </span>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-slate-700">

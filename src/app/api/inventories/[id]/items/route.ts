@@ -5,15 +5,16 @@ import {
   quickCreateAndCountSchema,
 } from "@/lib/validations";
 import { handleApiError } from "@/lib/api-utils";
+import { generateNextInternalCode } from "@/lib/internal-code";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 /**
- * Adiciona/soma/substitui a quantidade de um produto no inventário aberto.
- * Também suporta `quickCreate: true` para criar o produto no Catálogo e
- * adicioná-lo ao inventário atual em uma única transação atômica.
+ * Adiciona/soma/substitui a quantidade de um produto no inventário aberto,
+ * aplicando a Regra de Snapshot (copia costPrice -> unitCost e salePrice -> unitSale).
+ * Também suporta `quickCreate: true` para criar o Produto e contá-lo em 1 transação.
  */
 export async function POST(request: Request, context: RouteContext) {
   try {
@@ -38,15 +39,22 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    // Fluxo "Não Achou -> Cria na Hora" (1 clique: cria Product + InventoryItem)
+    // Fluxo "Não Achou -> Cria na Hora"
     if (body?.quickCreate === true) {
       const parsed = quickCreateAndCountSchema.parse(body);
 
       const createdItem = await prisma.$transaction(async (tx) => {
+        const internalCode = parsed.ean
+          ? null
+          : await generateNextInternalCode(tx);
+
         const product = await tx.product.create({
           data: {
             name: parsed.name,
             ean: parsed.ean ?? null,
+            internalCode,
+            costPrice: parsed.costPrice,
+            salePrice: parsed.salePrice,
             categoryId: parsed.categoryId ?? null,
           },
         });
@@ -56,6 +64,8 @@ export async function POST(request: Request, context: RouteContext) {
             inventoryId,
             productId: product.id,
             quantity: parsed.quantity,
+            unitCost: product.costPrice,
+            unitSale: product.salePrice,
           },
           include: {
             product: {
@@ -72,7 +82,7 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json(createdItem, { status: 201 });
     }
 
-    // Fluxo padrão: Somar (add) ou Substituir (set) produto existente no inventário
+    // Fluxo padrão: Somar (add) ou Substituir (set) com Snapshot de preços atuais
     const parsed = inventoryItemUpsertSchema.parse(body);
 
     const product = await prisma.product.findUnique({
@@ -111,11 +121,17 @@ export async function POST(request: Request, context: RouteContext) {
             productId: parsed.productId,
           },
         },
-        update: { quantity: nextQty },
+        update: {
+          quantity: nextQty,
+          unitCost: product.costPrice,
+          unitSale: product.salePrice,
+        },
         create: {
           inventoryId,
           productId: parsed.productId,
           quantity: nextQty,
+          unitCost: product.costPrice,
+          unitSale: product.salePrice,
         },
         include: {
           product: {

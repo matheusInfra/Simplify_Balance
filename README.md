@@ -1,17 +1,19 @@
-# Inventário Simples — Sessões de Inventário
+# Simplify Balance
 
-Aplicativo web **mobile-first / PWA** orientado a **Sessões de Inventário**, inspirado na agilidade de sistemas modernos como BoxHero e Sortly — sem complexidade de ERP.
+Aplicativo web **mobile-first / PWA** orientado a **Sessões de Inventário**, rápido, visual limpo e sem burocracia de ERP.
 
-## Arquitetura & Fluxo
+## Funcionalidades
 
-- **Catálogo Base (`/catalog`)**: cadastro único de **Produtos** (`name`, `ean` opcional, `categoryId`) e **Categorias** (`name`, `color`).
-- **Meus Inventários (`/`)**: sessões separadas em **Em Andamento** e **Finalizados**, com totais de itens distintos, unidades contadas e CTA **`+ Novo Inventário`**.
+- **Meus Inventários (`/`)**: sessões separadas em **Em Andamento** e **Finalizados**, com KPIs de SKUs, unidades, custo acumulado e ação rápida **Duplicar** (gera nova contagem zerada com os mesmos produtos).
 - **Área de Contagem (`/inventories/[id]`)**:
-  - **Omnibox única** para buscar por EAN, ID ou Nome + botão de **Scanner por Câmera** (`html5-qrcode`).
-  - **Scanner Inteligente**: alternância entre **Modo Contínuo (`+1` automático)** e **Modo Quantidade**, com feedback sensorial (bip Web Audio API, vibração e flash visual verde).
-  - **Fluxo "Achou → Conta / Não Achou → Cria na Hora"**: produto não encontrado abre mini-formulário mínimo (Nome, Categoria, Quantidade + EAN preenchido) que cria no Catálogo e adiciona à contagem em 1 clique.
-  - **Proteção contra Sobrescrita (Modo Soma)**: ao tocar/bipar um item já contado, o *Bottom Sheet* avisa quantas unidades já constam e oferece **Somar** (padrão) ou **Substituir**.
-  - **Trava de Segurança + Exportação CSV**: sessões com status `CLOSED` ficam em modo somente leitura e liberam o download em `.csv` (`/api/inventories/[id]/export`).
+  - **Omnibox única** (EAN, código interno `INT-XXXX` ou Nome) + **Modo Leitor Externo (USB/Bluetooth)** com trava de foco automático.
+  - **Scanner Inteligente** por câmera (`html5-qrcode`) com **Modo Contínuo (`+1` + Toast "Desfazer" por 5s)** ou **Modo Quantidade**, bip Web Audio API, vibração e flash visual verde.
+  - **Painel recolhível de Resumo por Categoria** e valor total acumulado em tempo real.
+  - **Cadastro Rápido na Hora**: produto não encontrado abre mini-formulário com Nome, Categoria, Custo/Venda opcionais (com margem estimada em tempo real) e Quantidade.
+  - **Snapshot de Preços**: `unitCost` e `unitSale` são gravados no momento da contagem para preservar o valor histórico de balanços finalizados.
+  - **Trava de Segurança, Reabertura e Exportação CSV**: sessões `CLOSED` ficam somente leitura, podem ser reabertas mediante confirmação e exportam `.csv` completo (`Codigo Interno`, `EAN`, `Produto`, `Categoria`, `Quantidade`, `Valor Custo Unit.`, `Valor Venda Unit.`, `Total Custo`, `Total Venda`).
+- **Dashboard (`/dashboard`)**: KPIs de SKUs/Unidades, Patrimônio a Custo, Potencial de Venda + Lucro Bruto Estimado, distribuição proporcional por categoria, histórico cronológico **Antes e Depois** e comparador lado a lado entre dois balanços.
+- **Catálogo Base (`/catalog`)**: abas **Produtos** (com preços e geração automática de `INT-XXXX` sem EAN), **Categorias** e **Importação em Massa via CSV** com modelo pronto para download.
 
 ## Como rodar localmente
 
